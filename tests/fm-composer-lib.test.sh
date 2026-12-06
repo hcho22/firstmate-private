@@ -1998,6 +1998,17 @@ test_codex_hook_screens_hide_the_composer() {
     fm_composer_dialog_sink_release
   done
 
+  # Codex 0.160.0 labels the selected hook row "Hook <n>" rather than with a
+  # bare number and the hook's name.
+  fm_composer_dialog_sink_prepare || fail 'could not prepare the dialog sink'
+  screen=$(printf '%s\n' '  Stop hooks' '  1 hook needs review before it can run.' '' \
+    '› [!] Hook 1 · new' '' '  Event     Stop' '  Source    User config - /tmp/codex/hooks.json' \
+    '  Command   true' '  Mode      Sync' '  Timeout   600s' '  Trust     New hook - review required' '' '' \
+    '  t trust · esc back')
+  assert_screen 'Codex 0.160.0 hook event review' unknown "$CAPS_STYLED_NOID" "$hidden"$'\n\n'"$screen"
+  [ "$(fm_composer_blocking_dialog_noted)" = 'Codex hook browser' ] || fail 'did not name the Codex 0.160.0 hook event review'
+  fm_composer_dialog_sink_release
+
   # The published Codex 0.170.0 snapshot wraps the last item at 40 columns.
   fm_composer_dialog_sink_prepare || fail 'could not prepare the dialog sink'
   screen=$(printf '%s\n' '  Hooks need review' '  2 hooks are new or changed.' \

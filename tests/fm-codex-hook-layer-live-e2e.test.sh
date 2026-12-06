@@ -490,6 +490,13 @@ PY
 # nudged digest re-registers the park under the new process, a quiet park polls
 # with no model call, and one real check reaches the session exactly once.
 test_installed_codex_resumed_session_reparks_model_free() {
+  # The native Stop park supports Codex 0.163.0 and later
+  # (bin/fm-codex-stop-park.sh), so an older installed release is reported as
+  # skipped by name rather than failed for a park it never offers.
+  if [[ "$CODEX_VERSION" =~ ^codex-cli\ 0\.([0-9]+)\. ]] && [ "${BASH_REMATCH[1]}" -lt 163 ]; then
+    pass "codex $CODEX_VERSION: resumed Stop park skipped, this release predates the 0.163.0 native park floor"
+    return 0
+  fi
   python3 - "$ROOT" "$TMP_ROOT/stop-park-resume" "$CODEX_VERSION" <<'PY'
 import http.server
 import json
@@ -810,13 +817,34 @@ PY
   [ "$status" -eq 0 ] || fail "codex $CODEX_VERSION: installed resumed Stop park regression failed"
 }
 
+# Remove <lab> once nothing it started is still writing into it: the pane's
+# codex, which flushes its session files as it exits, and the managed
+# app-server daemon that codex starts from its CODEX_HOME, which outlives the
+# pane. Each gets TERM and a bounded wait before KILL.
+stop_lab() {  # <lab>
+  local lab=$1 pids pid deadline
+  pids=$(tmux -S "$lab/socket" list-panes -a -F '#{pane_pid}' 2>/dev/null || true)
+  tmux -S "$lab/socket" kill-server 2>/dev/null || true
+  pids="$pids $(ps -A -o pid= -o args= 2>/dev/null | awk -v lab="$lab/" 'index($0, lab) { print $1 }')"
+  for pid in $pids; do
+    [ "$pid" = "$$" ] || kill -TERM "$pid" 2>/dev/null || true
+  done
+  deadline=$((SECONDS + 10))
+  for pid in $pids; do
+    [ "$pid" != "$$" ] || continue
+    while kill -0 "$pid" 2>/dev/null && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.1; done
+    kill -KILL "$pid" 2>/dev/null || true
+  done
+  rm -rf "$lab"
+}
+
 test_installed_codex_hook_screens_are_not_composers() (
   fm_live_gate default-on FM_CODEX_HOOK_DIALOG_LIVE tmux
   # Fresh home, inert untrusted hook, loopback-only model endpoint, no prompt,
   # and no operator config or credentials. The private socket is the only
   # terminal this fixture can read or send a key to.
   lab=$(mktemp -d /tmp/fm-codex-dialog.XXXXXX) || exit 1
-  trap 'tmux -S "$lab/socket" kill-server 2>/dev/null || true; rm -rf "$lab"' EXIT
+  trap 'stop_lab "$lab"' EXIT
   mkdir -p "$lab/home" "$lab/project" "$lab/codex"
   printf '%s\n' '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"true"}]}]}}' > "$lab/codex/hooks.json"
   cat > "$lab/codex/config.toml" <<'TOML'
@@ -847,7 +875,8 @@ TOML
       event) row='  t trust · esc back'; name='Codex hook browser' ;;
     esac
     matched=0
-    for ((i=0; i<100; i++)); do
+    deadline=$((SECONDS + 60))
+    while [ "$SECONDS" -lt "$deadline" ]; do
       styled=$(tmux -S "$lab/socket" capture-pane -p -e -t fixture) \
         || fail "codex $CODEX_VERSION: fixture pane disappeared before the $view capture"
       if printf '%s\n' "$styled" | fm_composer_strip_ansi | grep -Fxq "$row"; then

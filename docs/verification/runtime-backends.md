@@ -947,7 +947,17 @@ ok - codex codex-cli 0.172.0: real browser classifies as unknown (Codex hook bro
 ok - codex codex-cli 0.172.0: real event classifies as unknown (Codex hook browser)
 ```
 
-`tests/fm-composer-lib.test.sh` covers the captured rows, ordinary composers, and the case where a draft may remain behind the overlay.
+Verified again 2026-12-06 UTC on macOS x86_64 with codex-cli 0.160.0 and tmux 3.6b, whose event review labels the selected row `[!] Hook 1` rather than `[!]  1  Unnamed hook`; the classifier accepts both labels.
+That release predates the 0.163.0 native Stop park floor, so the guard's resumed-park case reports itself skipped there.
+
+```text
+ok - codex codex-cli 0.160.0: real picker classifies as unknown (Codex hook review picker)
+ok - codex codex-cli 0.160.0: real browser classifies as unknown (Codex hook browser)
+ok - codex codex-cli 0.160.0: real event classifies as unknown (Codex hook browser)
+ok - codex codex-cli 0.160.0: resumed Stop park skipped, this release predates the 0.163.0 native park floor
+```
+
+`tests/fm-composer-lib.test.sh` covers the captured rows, the 0.160.0 row label, ordinary composers, and the case where a draft may remain behind the overlay.
 `tests/fm-control-relaunch.test.sh` verifies the operator-facing refusal and absence of terminal input through a simulated Herdr endpoint, not a live Herdr lifecycle action.
 
 ### Stop response parsing

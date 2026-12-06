@@ -2272,8 +2272,10 @@ _fm_composer_plain_blocking_dialog() {  # <plain-screen> -> dialog name
     browser == 3 && /^[ \t]*› [[:alpha:]][[:alnum:]]*[ \t]+[0-9]/ { browser = 4 }
 
     # Selecting an event opens the per-hook review within the same browser.
+    # Codex 0.172.0 labels the selected row "<n>  <name>"; 0.160.0 labels it
+    # "Hook <n>".
     /^[ \t]*[[:alpha:]][[:alnum:]]* hooks[ \t\r]*$/ { event = 1 }
-    event == 1 && /^[ \t]*› \[!\][ \t]+[0-9]+[ \t]+/ { event = 2 }
+    event == 1 && /^[ \t]*› \[!\][ \t]+(Hook[ \t]+)?[0-9]+[ \t]+/ { event = 2 }
     event == 2 && /^[ \t]*Trust[ \t]+.*review required[ \t\r]*$/ { event = 3 }
 
     /[^ \t\r]/ { last = $0 }
