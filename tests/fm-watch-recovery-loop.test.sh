@@ -265,7 +265,7 @@ try {
   if (statSync(`${state}/.last-watcher-beat`).mtimeMs <= beat) throw new Error("successor beacon did not advance");
   if (captured && rows()[0][3] !== "procevent:review:1") throw new Error("result identity was lost");
   const sources = await command("fm-procevent.sh", "list");
-  if (!/^idle\s+lavish\s+live\s+0$/m.test(sources.stdout)) throw new Error(`idle long-poll source was not live: ${sources.stdout}`);
+  if (!/^idle\s+lavish\s+live\s+0\s+0$/m.test(sources.stdout)) throw new Error(`idle long-poll source was not live: ${sources.stdout}`);
   console.log(`REPEATED_REARM_${process.env.TEST_MODE}: announcements=1 rows=${rows().length} cycles=4 concurrent-publishers=2 beacon=advanced`);
 
   // New logical work must reopen recovery even while the first is unhandled.
