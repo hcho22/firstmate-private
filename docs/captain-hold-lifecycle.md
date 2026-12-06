@@ -89,11 +89,15 @@ The `answer` subcommand records the captain's exact words and resolves the call 
 | `answer --release` | Frees a captain-gated work item to proceed without completing it. |
 
 It requires a non-empty captain decision file of at most 8192 bytes.
+With [answer words enabled](configuration.md#answer-words-confighold-answer-words), it also refuses a file containing only an option selection, such as `A`.
+`bin/fm-captain-hold.sh --help` owns the exact selection shapes it refuses.
 `answer --release` is attended-only: while the away-posture record exists it is refused before anything is written, and the keyed-answer intake refuses a `release` line the same way, because only the captain in an attended session releases a captain hold.
 A quiet record is a present captain and does not refuse.
 It then works in this order:
 
 1. It durably writes a resolution block carrying the decision digest and a `Resolution mode:`.
+   With answer words enabled, a non-reconciled block also ends with at most one single-line `Selected answer:` field for readers of answered calls.
+   `bin/fm-captain-hold.sh --help` owns how that value is chosen and when it is absent.
 2. It retains the leading hold-set stamp until the selected `tasks-axi done` or `tasks-axi unhold` transition succeeds.
 3. It then restores the successful record's resolution-first body ordering.
    The previous body remains preserved below the block and archived through tasks-axi `--archive-body`.
@@ -227,6 +231,7 @@ Each key is reported as follows:
 | Key | Result |
 | --- | --- |
 | Names no task, names a task that is not captain-held, or names a task already closed | Reported as `skipped:` and feeds nothing. |
+| With answer words enabled, carries only an option selection with an empty or blank label | Reported as `skipped:` naming the missing displayed meaning, and feeds nothing, because the option words are never inferred. |
 | A replay whose answer and requested close mode match the newest record | An idempotent `closed:`. |
 | A replay with a mode mismatch | Skipped. |
 
@@ -526,9 +531,8 @@ It then finishes any still-recorded dependency-edge cleanup without rewriting th
 
 ## Verification record
 
-The focused end-to-end regression suites are `tests/fm-captain-hold-lifecycle.test.sh` and `tests/fm-captain-hold-records.test.sh`.
-The lifecycle suite covers completion and the origin inventory, answers and hold age, release, deferral, out-of-band closes, the merge entrypoints' refusal of captain-held work, the hold reason's round trip, and main and secondmate routing.
-The records suite covers captured-answer channels and reconcile requests, legacy and Beads-migrated identities, origin validation, record divergence, and cleanup and retained bodies.
+The focused end-to-end regression suites are `tests/fm-captain-hold-lifecycle.test.sh` and `tests/fm-captain-hold-teardown.test.sh`.
+The teardown suite covers cleanup and retained rows and bodies, the origin inventory, and the merge entrypoints' refusal of captain-held work; the lifecycle suite covers the rest.
 They share `tests/captain-hold-helpers.sh` and use only synthetic identities and decision text.
 Together they prove the behaviors below.
 The suites do not test the accepted merge-to-cleanup re-hold window or asynchronous queued-forge landing because those events occur after the locally serialized merge command has returned.
@@ -575,6 +579,8 @@ The suites do not test the accepted merge-to-cleanup re-hold window or asynchron
 - Answer-time resolution works through a bound channel with task-id keys.
   This includes the `release` mode, mode-matched replay idempotence, and the refusal of drifted, mode-mismatched, absent, unheld, and already-closed keys.
 - The chat channel reaches the same intake.
+- `test_answer_words_are_opt_in` verifies default intake and records, both without configuration and with pre-existing settings only.
+- With answer words enabled, `test_option_answers_keep_their_displayed_words` exercises the option-word guard: `answer` refuses a decision file that is only an option selection, the intake skips an option selection with an empty or blank label and closes it once the label arrives, a blank label on a free-text answer is not recorded as displayed words, the record keeps the raw selection with its displayed meaning, each answered fixture exposes one `Selected answer:` field cut at the first newline of a multi-line decision, and a reconciled close exposes none.
 - `test_release_is_attended_only` exercises the attended-only release: the away posture record and the away daemon flag each refuse `answer --release` and a `release` intake line without writing, while no record and a quiet record release, and a closing answer is not gated.
 - Hold-set stamping precedes visible hold state, preserves an active lifecycle's timestamp, and resets after release.
 - Interrupted answer closure retains the stamp until close and restores resolution-first ordering on retry.
@@ -587,7 +593,7 @@ The suites do not test the accepted merge-to-cleanup re-hold window or asynchron
 
 ### Task-body read-back cases
 
-Two cases in the records suite pin how a task body is read back rather than any decision behavior, because both paths that read one are otherwise silent when they get it wrong.
+Two cases in the teardown suite pin how a task body is read back rather than any decision behavior, because both paths that read one are otherwise silent when they get it wrong.
 
 The first case covers holding a task that carries a body, and cleanup's retention of a captain-held row.
 Both work where the installed JSON::PP defaults `allow_nonref` off and therefore rejects the JSON-encoded bare string a shown scalar field arrives as.
@@ -603,7 +609,7 @@ That latin-1 byte loss also reproduces natively on the fleet host carrying the o
 
 ### Markdown-to-beads migration family
 
-The markdown-to-beads migration family runs the records suite's beads fixture (bd-driven scratch graph, self-skipping on markdown-only tasks-axi installs).
+The markdown-to-beads migration family runs in the lifecycle suite on the shared beads fixture (bd-driven scratch graph, self-skipping on markdown-only tasks-axi installs).
 It proves:
 
 - `verify` and `complete` resolve an attested legacy id through a migrated row's marker note.
@@ -618,7 +624,7 @@ It uses a stubbed tasks-axi that fails any markdown file override, and proves th
 
 ### Reconcile coverage
 
-The reconcile path is pinned in the records suite:
+The reconcile path is pinned in the lifecycle suite:
 
 - A reconcile answer arriving through the keyed-answer intake is refused, in the default close mode and in the `release` mode a captain-gated work card declares.
   It leaves both tasks held with no resolution record or request.
@@ -685,7 +691,7 @@ Projection and decision-text rendering regressions live in three suites:
 The exact commands and their summarized outputs are recorded in the shipping PR's evidence.
 To refresh this record, run:
 
-- The five suites above: `tests/fm-captain-hold-lifecycle.test.sh`, `tests/fm-captain-hold-records.test.sh`, `tests/fm-classify-decision-key.test.sh`, `tests/fm-fleet-snapshot-view.test.sh`, and `tests/fm-bearings-snapshot.test.sh`.
+- The five suites above: `tests/fm-captain-hold-lifecycle.test.sh`, `tests/fm-captain-hold-teardown.test.sh`, `tests/fm-classify-decision-key.test.sh`, `tests/fm-fleet-snapshot-view.test.sh`, and `tests/fm-bearings-snapshot.test.sh`.
 - `tests/fm-send-resolve-key.test.sh`, `tests/fm-bearings-board.test.sh`, `tests/fm-bearings-board-render.test.sh`, and `tests/fm-procevent.test.sh`.
 - `bin/fm-lint.sh`.
 

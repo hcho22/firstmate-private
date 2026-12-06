@@ -74,12 +74,25 @@ The absence of a routed work item is not a divergence and the guard never requir
 3. Firstmate holds that task - or creates one captain-held task for the review's open questions - with a concise reason carrying the question and options, then, unless a parent channel carries it to the captain, records it with `bin/fm-scorebook.sh ask --held <task-id>`, `--project <name>`, its kind, and its recommendation.
    When one held task carries several questions, record the first with `--held` and each further question as its own chat question with `--question`, `--task <task-id>`, and `--project <name>`, so each is counted with its own kind, recommendation, and answer.
 4. Attest the full inventory for that review pass under the caller authority in Policy above.
-5. Relay the choices to the captain as decisions from Bearings' Captain's Call section under `AGENTS.md` section 9; do not use the word hold in captain chat.
-6. Resolve each call through `answer`, board-requested reconciliation, or the declared PR settlement policy above, and use `--until` when the captain defers it.
+5. When the home enables [answer words](../../../docs/configuration.md#answer-words-confighold-answer-words), use this interview sequence.
+   Register one keyed task before presenting the questions, feed each answer with that task id and its displayed option words, then verify that the task closed and retains its selected answer.
+   Example for task `sample-start-state`, whose question shows the options `A: Off until checks pass.` and `B: On now.`, when the captain picks A:
+
+   ```sh
+   bin/fm-captain-hold.sh hold sample-start-state --title "Choose the start state" \
+     --reason "Should the feature start enabled? A: Off until checks pass. B: On now."
+   printf 'sample-start-state\tA\tOff until checks pass.\n' \
+     | bin/fm-captain-hold.sh answers --source "captain interview"
+   tasks-axi show sample-start-state --full
+   ```
+
+   The last command must print `state: done` and `Selected answer: Off until checks pass.`.
+6. Relay the choices to the captain as decisions from Bearings' Captain's Call section under `AGENTS.md` section 9; do not use the word hold in captain chat.
+7. Resolve each call through `answer`, board-requested reconciliation, or the declared PR settlement policy above, and use `--until` when the captain defers it.
    Once a recorded call is answered, record whether the answer matched your recommendation with `bin/fm-scorebook.sh answer <task-id> --matched yes|no`, and for each further question recorded on it with `answer <chat-id> --matched yes|no --answer <his words>`; once it is reconciled as moot or settled by its PR policy, `withdraw` them instead, because neither is his answer.
    `bin/fm-scorebook.sh pending` lists the recorded questions still waiting for that, with the task and recommendation each belongs to, for example after a restart.
    When `answer` reports that a kind newly qualifies for hand-off, offer the captain that kind once in your next natural reply, citing its count, and record it with `grant` only on his yes.
-7. Confirm Bearings reflects the outcome: answered or reconciled-moot calls leave Captain's Call, released work resumes, active reconciliations remain held, and deferred calls sit in Charted Next with their date.
+8. Confirm Bearings reflects the outcome: answered or reconciled-moot calls leave Captain's Call, released work resumes, active reconciliations remain held, and deferred calls sit in Charted Next with their date.
 
 `bin/fm-captain-hold.sh --help` owns command syntax, close modes, legacy-identity compatibility, completion attestation, retry behavior, and close ordering.
 `docs/captain-hold-lifecycle.md` records the mechanism and regression evidence without restating this policy.
