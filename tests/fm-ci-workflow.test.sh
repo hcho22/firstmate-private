@@ -6,8 +6,8 @@
 # fan-out, and four jobs carried no timeout at all. These tests hold both
 # safeguards: PR runs supersede within one PR while close main pushes keep only
 # the newest run, and every CI job carries a finite hang tripwire drawn from the
-# four-tier timeout policy that docs/fm-test-portable-shards.md "Timeouts"
-# owns (fast, normal, serial, heavy), so no job drifts back to a one-off number.
+# three-tier timeout policy that docs/fm-test-portable-shards.md "Timeouts"
+# owns (fast, normal, heavy), so no job drifts back to a one-off number.
 #
 # They also hold the outside pull request gate the maintainer approved in
 # DOP-167 (keep public CI within GitHub's 40-job limit): a PR from an author
@@ -331,8 +331,7 @@ puts YAML.load_file(ARGV[0]).fetch("jobs").fetch(ARGV[1]).fetch("timeout-minutes
 # must join a tier, and a job-level value outside these tiers is exactly the
 # one-off number the policy removed.
 FAST_TIER_JOBS='test-coverage invariants tests-timing-aggregate full-suite'
-NORMAL_TIER_JOBS='lint tests-portable-parallel-1 tests-portable-parallel-2 macos-stock-bash'
-SERIAL_TIER_JOBS='tests-portable-serial'
+NORMAL_TIER_JOBS='lint tests-portable-parallel-1 tests-portable-parallel-2 tests-portable-serial macos-stock-bash'
 HEAVY_TIER_JOBS='tests-herdr tests-hc'
 
 # Print the one timeout every listed job shares; fail on any disagreement.
@@ -552,21 +551,21 @@ end
   pass "every ci.yml job carries a finite timeout"
 }
 
-# Every job sits in exactly one tier, and the workflow carries exactly four
+# Every job sits in exactly one tier, and the workflow carries exactly three
 # distinct job-level timeouts: one per tier, no one-off numbers.
 test_every_job_belongs_to_exactly_one_timeout_tier() {
   local expected actual distinct
   # shellcheck disable=SC2086
-  expected=$(printf '%s\n' $FAST_TIER_JOBS $NORMAL_TIER_JOBS $SERIAL_TIER_JOBS $HEAVY_TIER_JOBS | LC_ALL=C sort)
+  expected=$(printf '%s\n' $FAST_TIER_JOBS $NORMAL_TIER_JOBS $HEAVY_TIER_JOBS | LC_ALL=C sort)
   [ "$(printf '%s\n' "$expected" | LC_ALL=C sort -u)" = "$expected" ] \
     || fail "a job is listed in more than one timeout tier:"$'\n'"$expected"
   actual=$(workflow_jobs | LC_ALL=C sort) || fail "could not list ci.yml jobs"
   [ "$actual" = "$expected" ] \
     || fail "ci.yml jobs and the timeout tiers disagree; every job must join one tier"$'\n'"workflow: $(printf '%s' "$actual" | tr '\n' ' ')"$'\n'"tiers: $(printf '%s' "$expected" | tr '\n' ' ')"
   distinct=$(for job in $expected; do job_timeout "$job"; done | LC_ALL=C sort -u | wc -l | tr -d ' ')
-  [ "$distinct" = 4 ] \
-    || fail "ci.yml must carry exactly four distinct job timeouts (fast, normal, serial, heavy), got $distinct"
-  pass "every ci.yml job belongs to one of the four timeout tiers"
+  [ "$distinct" = 3 ] \
+    || fail "ci.yml must carry exactly three distinct job timeouts (fast, normal, heavy), got $distinct"
+  pass "every ci.yml job belongs to one of the three timeout tiers"
 }
 
 # Fast tier: seconds-long checks share one short tripwire in the 5-10 minute band.
@@ -579,7 +578,7 @@ test_fast_tier_shares_one_short_tripwire() {
   pass "fast tier jobs share one $fast minute tripwire"
 }
 
-# Normal tier: every other test or lint lane shares ONE fixed 30-minute budget,
+# Normal tier: every test or lint lane shares ONE fixed 30-minute budget,
 # above the fast tier. That budget is a hang tripwire, not a packing estimate.
 test_normal_tier_shares_one_budget() {
   local fast normal
@@ -592,27 +591,6 @@ test_normal_tier_shares_one_budget() {
   [ "$normal" = 30 ] \
     || fail "normal tier must be the single 30-minute shared budget, got $normal"
   pass "normal tier jobs share one $normal minute budget"
-}
-
-# Serial tier: the portable serial shards share one 45-minute budget above the
-# normal tier and below the heavy backstop, because a shard cannot split one
-# script and tests/fm-supervision-host.test.sh alone runs 1,246 to 1,761 s on
-# upstream's own CI.
-test_serial_tier_fits_its_longest_script() {
-  local normal serial heavy
-  # shellcheck disable=SC2086
-  normal=$(tier_timeout normal $NORMAL_TIER_JOBS) || exit 1
-  # shellcheck disable=SC2086
-  serial=$(tier_timeout serial $SERIAL_TIER_JOBS) || exit 1
-  # shellcheck disable=SC2086
-  heavy=$(tier_timeout heavy $HEAVY_TIER_JOBS) || exit 1
-  [ "$serial" -gt "$normal" ] \
-    || fail "serial tier ($serial) must exceed the normal tier ($normal)"
-  [ "$serial" -lt "$heavy" ] \
-    || fail "serial tier ($serial) must stay below the heavy backstop ($heavy)"
-  [ "$serial" = 45 ] \
-    || fail "serial tier must be the single 45-minute shard budget, got $serial"
-  pass "portable serial shards share one $serial minute budget"
 }
 
 # Heavy tier: Herdr alone carries a job-level last-resort backstop above the
@@ -825,5 +803,4 @@ test_every_job_has_a_finite_timeout
 test_every_job_belongs_to_exactly_one_timeout_tier
 test_fast_tier_shares_one_short_tripwire
 test_normal_tier_shares_one_budget
-test_serial_tier_fits_its_longest_script
 test_heavy_tier_keeps_a_step_tripwire_under_a_job_backstop
