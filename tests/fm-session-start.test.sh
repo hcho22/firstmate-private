@@ -2747,8 +2747,12 @@ EOF
   printf '# Firstmate\n' > "$root/AGENTS.md"
   ln -s "$ROOT/bin" "$root/bin"
   mkdir -p "$w/vendor"
-  cp "$(command -v bash)" "$w/vendor/codex"
   codex="$w/vendor/codex"
+  # A copy keeps "codex" as the process's executable path on Linux. macOS
+  # kills a copied system bash on exec, so there a symlink names the process,
+  # as the suite's other named-harness fixtures do.
+  cp "$(command -v bash)" "$codex"
+  ( "$codex" -c : ) 2>/dev/null || { rm -f "$codex"; ln -s "$(command -v bash)" "$codex"; }
   hook=$(jq -er '.hooks.SessionStart[0].hooks[0].command' "$ROOT/.codex/hooks.json") \
     || fail "the tracked Codex SessionStart hook command could not be read"
   # The hook runs a login shell, which may reset PATH from the system profile;
@@ -3605,6 +3609,6 @@ fm_test_run_cases \
   test_read_only_pi_compact_refreshes_against_its_own_session_identity \
   test_codex_unreachable_reset_sources_do_not_claim_instruction_refresh \
   test_agents_baseline_requires_sha256_and_successful_completion \
-  test_reemit_keeps_repair_ownership_with_the_lock_holder
+  test_reemit_keeps_repair_ownership_with_the_lock_holder || exit
 
 echo "# fm-session-start.test.sh: all assertions passed"
