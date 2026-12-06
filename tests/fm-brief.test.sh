@@ -42,12 +42,12 @@ test_repository_positional_is_scout_optional_and_ship_required() {
   out=$(FM_HOME="$home" "$ROOT/bin/fm-brief.sh" scout-no-repo --scout 2>&1); rc=$?
   expect_code 0 "$rc" "scout scaffold without a repository must succeed (got: $out)"
   grep -Fxq 'You are in a disposable git worktree of the task repository, at a detached HEAD on a clean default branch.' \
-    "$home/data/scout-no-repo/brief.md" || fail "scout scaffold without a repository rendered a malformed Setup line"
+    "$(task_data_path "$home" scout-no-repo brief.md)" || fail "scout scaffold without a repository rendered a malformed Setup line"
 
   out=$(FM_HOME="$home" "$ROOT/bin/fm-brief.sh" scout-no-repo-base --scout --base-branch release/1 2>&1); rc=$?
   expect_code 0 "$rc" "scout scaffold with a base branch and no repository must succeed (got: $out)"
   # shellcheck disable=SC2016 # The inner shell expands its own positional parameters.
-  out=$(bash -c '. "$1" && fm_brief_base_branches "$2"' _ "$ROOT/bin/fm-dod-lib.sh" "$home/data/scout-no-repo-base/brief.md") \
+  out=$(bash -c '. "$1" && fm_brief_base_branches "$2"' _ "$ROOT/bin/fm-dod-lib.sh" "$(task_data_path "$home" scout-no-repo-base brief.md)") \
     || fail "repository-less scout Setup line lost its base branch"
   [ "$out" = release/1 ] || fail "repository-less scout Setup line carried the wrong base branch: $out"
 
@@ -837,7 +837,7 @@ test_crewmate_scaffolds_open_with_status_then_work() {
     else
       FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id" firstmate --mode no-mistakes >/dev/null 2>&1
     fi
-    brief="$home/data/$id/brief.md"
+    brief="$(task_data_path "$home" "$id" brief.md)"
     second=$(sed -n 2p "$brief")
     lead='Your first action'
     next='then begin the first unit of work'
@@ -872,11 +872,11 @@ test_status_first_opening_is_off_by_default() {
     else
       FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id" firstmate --mode no-mistakes >/dev/null 2>&1
     fi
-    brief="$home/data/$id/brief.md"
+    brief="$(task_data_path "$home" "$id" brief.md)"
     [ -z "$(sed -n 2p "$brief")" ] || fail "$kind scaffold gained a second line with the switch off (got: $(sed -n 2p "$brief"))"
     assert_no_grep "stall, not a finish" "$brief" "$kind scaffold carries the status-then-work line with the switch off"
   done
-  assert_grep '1. First action: create your branch: ' "$home/data/brief-opening-off-ship/brief.md" \
+  assert_grep '1. First action: create your branch: ' "$(task_data_path "$home" brief-opening-off-ship brief.md)" \
     "ship Setup step 1 lost its upstream wording with the switch off"
   pass "fm-brief.sh: status-then-work opening is off without config/brief-status-first"
 }
@@ -1028,12 +1028,12 @@ test_secondmate_marked_request_reporting_contract() {
   touch "$home/config/wait-no-turns" "$home/config/fleet-ledger" "$home/config/ready-after-green"
   FM_HOME="$home" FM_SECONDMATE_CHARTER='Handle routed domain work.' \
     "$ROOT/bin/fm-brief.sh" existing-settings --secondmate --no-projects >/dev/null 2>&1
-  assert_no_grep '--task <child>' "$home/data/existing-settings/brief.md" \
+  assert_no_grep '--task <child>' "$(task_data_path "$home" existing-settings brief.md)" \
     "pre-existing settings must not enable child results"
   touch "$home/config/reply-child-state"
   FM_HOME="$home" FM_SECONDMATE_CHARTER='Handle routed domain work.' \
     "$ROOT/bin/fm-brief.sh" child-results --secondmate --no-projects >/dev/null 2>&1
-  brief="$home/data/child-results/brief.md"
+  brief="$(task_data_path "$home" child-results brief.md)"
   # shellcheck disable=SC2016 # Backticks are literal generated brief text.
   assert_grep 'run `bin/fm-secondmate-report.sh --task <child> <verb> <corr_id> <note>` with `--task <child>` before the verb' "$brief" \
     "opted-in charter lost the child-report invocation"
@@ -1662,7 +1662,7 @@ test_closes_is_rendered_only_when_set() {
 
   FM_HOME="$home" "$ROOT/bin/fm-brief.sh" brief-closes-nm some-proj --mode no-mistakes --closes 8504 >/dev/null 2>&1 \
     || fail "no-mistakes --closes should scaffold"
-  brief="$home/data/brief-closes-nm/brief.md"
+  brief="$(task_data_path "$home" brief-closes-nm brief.md)"
   assert_grep 'Delivery contract: mode=no-mistakes closes=8504' "$brief" \
     "the delivery contract line does not record the linked issue"
   # shellcheck disable=SC2016  # literal backticks in rendered prose must stay unexpanded
@@ -1672,7 +1672,7 @@ test_closes_is_rendered_only_when_set() {
 
   FM_HOME="$home" "$ROOT/bin/fm-brief.sh" brief-closes-manual some-proj --mode no-mistakes --pr manual --closes 8504 >/dev/null 2>&1 \
     || fail "pr=manual --closes should scaffold"
-  brief="$home/data/brief-closes-manual/brief.md"
+  brief="$(task_data_path "$home" brief-closes-manual brief.md)"
   assert_grep 'Delivery contract: mode=no-mistakes closes=8504 pr=manual' "$brief" \
     "the pr=manual contract line does not record the linked issue"
   ! grep -q -e '--closes' "$brief" || fail "the pr=manual brief asks for --closes, which no-mistakes refuses with --skip pr"
@@ -1685,7 +1685,7 @@ test_closes_is_rendered_only_when_set() {
   FM_HOME="$home" "$ROOT/bin/fm-brief.sh" brief-closes-none-manual some-proj --mode no-mistakes --pr manual >/dev/null 2>&1 \
     || fail "pr=manual without --closes should scaffold"
   for id in brief-closes-none brief-closes-none-manual; do
-    ! grep -q -e 'closes=' -e '--closes' -e 'Closes #' "$home/data/$id/brief.md" || fail "$id mentions a linked issue although none was given"
+    ! grep -q -e 'closes=' -e '--closes' -e 'Closes #' "$(task_data_path "$home" "$id" brief.md)" || fail "$id mentions a linked issue although none was given"
   done
 
   while IFS='|' read -r label args expect; do
@@ -1694,7 +1694,7 @@ test_closes_is_rendered_only_when_set() {
     out=$(FM_HOME="$home" "$ROOT/bin/fm-brief.sh" brief-closes-bad some-proj $args 2>&1); rc=$?
     expect_code 1 "$rc" "$label must be refused"
     assert_contains "$out" "$expect" "$label was refused without its reason"
-    [ ! -e "$home/data/brief-closes-bad/brief.md" ] || fail "$label left a brief behind"
+    [ ! -e "$(task_data_path "$home" brief-closes-bad brief.md)" ] || fail "$label left a brief behind"
   done <<'ROWS'
 zero|--mode no-mistakes --closes 0|not a positive issue number
 leading zero|--mode no-mistakes --closes 08|not a positive issue number
