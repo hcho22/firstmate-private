@@ -2242,6 +2242,9 @@ test_forced_secondmate_child_scout_nested_clone_returns_clean() {
 # exact invocation and control its exit code with FM_TEST_DESTROY_EXIT.
 add_treehouse_log_destroy() {
   local case_dir=$1
+  # The case's base treehouse is a link to a read-only shared stub; replace
+  # the link rather than writing through it.
+  rm -f "$case_dir/fakebin/treehouse"
   cat > "$case_dir/fakebin/treehouse" <<SH
 #!/usr/bin/env bash
 if [ "\${1:-}" = return ]; then
