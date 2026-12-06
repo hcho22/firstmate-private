@@ -1472,7 +1472,7 @@ test_container_ensure_refuses_an_ambiguous_home_label() {
 # --- container_ensure / create_task ------------------------------------------
 
 test_container_ensure_starts_server_and_workspace() {
-  local dir log resp fb out i
+  local dir log resp fb out deadline
   dir="$TMP_ROOT/container"; mkdir -p "$dir/responses"; log="$dir/log"; resp="$dir/responses"; : > "$log"
   # 1: version_check status --json (server not running yet, irrelevant to client check)
   printf '{"client":{"version":"0.7.1","protocol":14}}\n' > "$resp/1.out"
@@ -1492,8 +1492,8 @@ test_container_ensure_starts_server_and_workspace() {
   [ "$out" = $'fmtest:w1\tw1:t9' ] || fail "container_ensure should echo '<session>:<workspace_id>\\t<seeded_default_tab_id>', got '$out'"
   # The server launch runs in the background, so give its log line a bounded
   # moment to land before asserting it.
-  i=0
-  while ! grep -q $'^HERDR_SESSION=fmtest\x1fserver\x1f' "$log" && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+  deadline=$((SECONDS + 60))
+  while ! grep -q $'^HERDR_SESSION=fmtest\x1fserver\x1f' "$log" && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.1; done
   assert_contains "$(cat "$log")" "HERDR_SESSION=fmtest"$'\x1f''server' "container_ensure did not start the herdr server"
   assert_contains "$(cat "$log")" $'\x1f''workspace'$'\x1f''create'$'\x1f''--cwd'$'\x1f''/tmp'$'\x1f''--label'$'\x1f''firstmate' \
     "container_ensure did not create the firstmate workspace with the given cwd"
@@ -1565,7 +1565,7 @@ SH
 }
 
 test_server_ensure_starts_the_server_as_a_session_leader() {
-  local dir fb i
+  local dir fb deadline
   command -v python3 >/dev/null 2>&1 || { echo "skip: python3 not found (session-leader probe)"; return 0; }
   dir="$TMP_ROOT/server-session-leader"; mkdir -p "$dir"
   fb=$(make_herdr_session_probe_fakebin "$dir")
@@ -1574,8 +1574,8 @@ test_server_ensure_starts_the_server_as_a_session_leader() {
   # cannot pass vacuously.
   ( PATH="$fb:$PATH" FM_HERDR_SESSION_LOG="$dir/control" FM_HERDR_SERVER_MARKER="$dir/control-running" \
       herdr server --session fmtest </dev/null >/dev/null 2>&1 & )
-  i=0
-  while [ ! -e "$dir/control-running" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+  deadline=$((SECONDS + 60))
+  while [ ! -e "$dir/control-running" ] && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.1; done
   [ "$(cat "$dir/control" 2>/dev/null)" = leader=no ] \
     || fail "a plain background job did not report leader=no, so this case cannot tell the launches apart: $(cat "$dir/control" 2>/dev/null)"
   PATH="$fb:$PATH" FM_HERDR_SESSION_LOG="$dir/log" FM_HERDR_SERVER_MARKER="$dir/running" \

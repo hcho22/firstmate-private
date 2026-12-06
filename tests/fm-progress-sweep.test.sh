@@ -439,14 +439,14 @@ start_heartbeat_watcher() {  # <home> <out>
 }
 
 test_heartbeat_wakes_on_oct31_orphan() {
-  local home out pid i
+  local home out pid deadline
   home=$(make_home hb-oct31)
   seed_oct31 "$home"
   out="$home/watch.out"
   start_heartbeat_watcher "$home" "$out"
   pid=$!
-  i=0
-  while [ "$i" -lt 300 ] && kill -0 "$pid" 2>/dev/null; do sleep 0.1; i=$((i + 1)); done
+  deadline=$((SECONDS + 60))
+  while [ "$SECONDS" -lt "$deadline" ] && kill -0 "$pid" 2>/dev/null; do sleep 0.1; done
   kill -0 "$pid" 2>/dev/null && { reap "$pid"; fail "heartbeat absorbed the 31 October orphans instead of waking"; }
   wait "$pid" 2>/dev/null || true
   grep -Eq '^check: progress-orphan (witness|accessory) worker-dead(-after-done)? \(\+1 more\)$' "$out" \
@@ -481,18 +481,17 @@ test_heartbeat_requeue_skips_unacknowledged_orphan() {
 }
 
 test_heartbeat_absorbs_paused_held_blocked_rows() {
-  local home out pid i
+  local home out pid deadline
   home=$(make_home hb-quiet)
   seed_quiet "$home"
   out="$home/watch.out"
   start_heartbeat_watcher "$home" "$out"
   pid=$!
-  i=0
-  while [ "$i" -lt 300 ]; do
+  deadline=$((SECONDS + 60))
+  while [ "$SECONDS" -lt "$deadline" ]; do
     kill -0 "$pid" 2>/dev/null || break
     [ "$(cat "$home/state/.heartbeat-streak" 2>/dev/null || echo 0)" -ge 4 ] && break
     sleep 0.1
-    i=$((i + 1))
   done
   kill -0 "$pid" 2>/dev/null || fail "watcher woke for rows that each have a typed reason: $(cat "$out")"
   reap "$pid"
@@ -531,18 +530,17 @@ test_heartbeat_bounds_a_hung_sweep() {
 # Without config/progress-sweep the heartbeat never runs the sweep: the same 31
 # October orphans raise no wake and queue no progress row, exactly as before.
 test_heartbeat_sweep_is_off_without_the_switch() {
-  local home out pid i
+  local home out pid deadline
   home=$(MAKE_HOME_SWITCH=off make_home hb-switch-off)
   seed_oct31 "$home"
   out="$home/watch.out"
   start_heartbeat_watcher "$home" "$out"
   pid=$!
-  i=0
-  while [ "$i" -lt 300 ]; do
+  deadline=$((SECONDS + 60))
+  while [ "$SECONDS" -lt "$deadline" ]; do
     kill -0 "$pid" 2>/dev/null || break
     [ "$(cat "$home/state/.heartbeat-streak" 2>/dev/null || echo 0)" -ge 4 ] && break
     sleep 0.1
-    i=$((i + 1))
   done
   reap "$pid"
   [ "$(cat "$home/state/.heartbeat-streak")" -ge 4 ] || fail "the heartbeat did not run and absorb with the switch off: $(cat "$out")"

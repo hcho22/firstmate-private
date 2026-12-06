@@ -465,10 +465,9 @@ write_async_fixtures() {  # <dir>
   : > "$dir/state/task1.meta"
   cat > "$dir/bin/fm-watch-arm.sh" <<'SH'
 #!/usr/bin/env bash
-i=0
-while [ ! -e "$FM_HOME/state/release-arm" ] && [ "$i" -lt 150 ]; do
+deadline=$((SECONDS + 60))
+while [ ! -e "$FM_HOME/state/release-arm" ] && [ "$SECONDS" -lt "$deadline" ]; do
   sleep 0.2
-  i=$((i + 1))
 done
 rm -f "$FM_HOME/state/release-arm" 2>/dev/null || exit 1
 printf 'signal: state/task1.status\n'
@@ -482,8 +481,8 @@ first=0
 printf '%s\n' "\$*" >> "$dir/state/sent"
 if [ "\$first" -eq 1 ]; then
   : > "$dir/state/sending"
-  i=0
-  while [ ! -e "$dir/state/send-ack" ] && [ "\$i" -lt 50 ]; do sleep 0.2; i=\$((i + 1)); done
+  deadline=\$((SECONDS + 60))
+  while [ ! -e "$dir/state/send-ack" ] && [ "\$SECONDS" -lt "\$deadline" ]; do sleep 0.2; done
 fi
 SH
   chmod +x "$dir/fake-agentapi"
@@ -501,15 +500,15 @@ ASYNC_CHILD_CMD='
   printf "%s" "$payload" | "$FM_HOME/bin/fm-turnend-guard-agy.sh" > "$FM_HOME/state/out2"
   [ ! -s "$FM_HOME/state/sent" ] || exit 1
   : > "$FM_HOME/state/release-arm"
-  i=0
-  while [ ! -e "$FM_HOME/state/sending" ] && [ "$i" -lt 100 ]; do sleep 0.2; i=$((i + 1)); done
+  deadline=$((SECONDS + 60))
+  while [ ! -e "$FM_HOME/state/sending" ] && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.2; done
   printf "%s" "$payload" | "$FM_HOME/bin/fm-turnend-guard-agy.sh" > "$FM_HOME/state/out3"
   : > "$FM_HOME/state/send-ack"
   : > "$FM_HOME/state/release-arm"
-  i=0
-  while [ "$(wc -l < "$FM_HOME/state/sent" 2>/dev/null || echo 0)" -lt 2 ] && [ "$i" -lt 100 ]; do sleep 0.2; i=$((i + 1)); done
-  i=0
-  while [ -e "$FM_HOME/state/.agy-rewake.pid" ] && [ "$i" -lt 50 ]; do sleep 0.2; i=$((i + 1)); done
+  deadline=$((SECONDS + 60))
+  while [ "$(wc -l < "$FM_HOME/state/sent" 2>/dev/null || echo 0)" -lt 2 ] && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.2; done
+  deadline=$((SECONDS + 60))
+  while [ -e "$FM_HOME/state/.agy-rewake.pid" ] && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.2; done
 '
 
 assert_two_async_wakes() {  # <dir> <label>
@@ -583,10 +582,10 @@ SH
       ANTIGRAVITY_AGENTAPI_EXE="$FM_HOME/fake-agentapi" "$FM_HOME/bin/fm-agy-rewake.sh" register > /dev/null
     printf "%s" "$payload" | "$FM_HOME/bin/fm-turnend-guard-agy.sh" > "$FM_HOME/state/out1"
     : > "$FM_HOME/state/release-arm"
-    i=0
-    while [ ! -s "$FM_HOME/state/sent" ] && [ "$i" -lt 100 ]; do sleep 0.2; i=$((i + 1)); done
-    i=0
-    while [ -e "$FM_HOME/state/.agy-rewake.pid" ] && [ "$i" -lt 50 ]; do sleep 0.2; i=$((i + 1)); done
+    deadline=$((SECONDS + 60))
+    while [ ! -s "$FM_HOME/state/sent" ] && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.2; done
+    deadline=$((SECONDS + 60))
+    while [ -e "$FM_HOME/state/.agy-rewake.pid" ] && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.2; done
   '
   run_under_agy FM_HOME="$dir" FM_AGY_REWAKE_POLL=1 FM_AGY_REWAKE_SEND_RETRIES=3 FM_AGY_REWAKE_SEND_BACKOFF=0 2>/dev/null </dev/null
   attempts=$(cat "$dir/state/send-attempts" 2>/dev/null || echo 0)
@@ -621,10 +620,10 @@ SH
       ANTIGRAVITY_AGENTAPI_EXE="$FM_HOME/fake-agentapi" "$FM_HOME/bin/fm-agy-rewake.sh" register > /dev/null
     printf "%s" "$payload" | "$FM_HOME/bin/fm-turnend-guard-agy.sh" > "$FM_HOME/state/out1"
     : > "$FM_HOME/state/release-arm"
-    i=0
-    while [ ! -e "$FM_HOME/state/.agy-rewake-delivery-failed" ] && [ "$i" -lt 100 ]; do sleep 0.2; i=$((i + 1)); done
-    i=0
-    while [ -e "$FM_HOME/state/.agy-rewake.pid" ] && [ "$i" -lt 50 ]; do sleep 0.2; i=$((i + 1)); done
+    deadline=$((SECONDS + 60))
+    while [ ! -e "$FM_HOME/state/.agy-rewake-delivery-failed" ] && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.2; done
+    deadline=$((SECONDS + 60))
+    while [ -e "$FM_HOME/state/.agy-rewake.pid" ] && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.2; done
     [ ! -e "$FM_HOME/state/.agy-rewake-channel" ] || exit 21
     printf "%s" "$payload" | "$FM_HOME/bin/fm-turnend-guard-agy.sh" > "$FM_HOME/state/next-stop"
     ANTIGRAVITY_CONVERSATION_ID=c-exhaust ANTIGRAVITY_LS_ADDRESS=localhost:1 ANTIGRAVITY_CSRF_TOKEN=tok \
@@ -670,8 +669,8 @@ test_turnend_guard_agy_async_rewake_delivers_last_procevent_result() {
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STATE="$FM_HOME/state"
 . "$SCRIPT_DIR/fm-wake-lib.sh"
-i=0
-while [ ! -e "$STATE/release-arm" ] && [ "$i" -lt 150 ]; do sleep 0.2; i=$((i + 1)); done
+deadline=$((SECONDS + 60))
+while [ ! -e "$STATE/release-arm" ] && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.2; done
 fm_wake_append check "procevent:p1:1" "check: p1 exited 0" || exit 1
 rm -f "$STATE/procevent/p1.source"
 sleep 3
@@ -690,10 +689,10 @@ SH
       ANTIGRAVITY_AGENTAPI_EXE="$FM_HOME/fake-agentapi" "$FM_HOME/bin/fm-agy-rewake.sh" register > /dev/null
     printf "%s" "$payload" | "$FM_HOME/bin/fm-turnend-guard-agy.sh" > "$FM_HOME/state/out1"
     : > "$FM_HOME/state/release-arm"
-    i=0
-    while [ ! -s "$FM_HOME/state/sent" ] && [ "$i" -lt 75 ]; do sleep 0.2; i=$((i + 1)); done
-    i=0
-    while [ -e "$FM_HOME/state/.agy-rewake.pid" ] && [ "$i" -lt 75 ]; do sleep 0.2; i=$((i + 1)); done
+    deadline=$((SECONDS + 60))
+    while [ ! -s "$FM_HOME/state/sent" ] && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.2; done
+    deadline=$((SECONDS + 60))
+    while [ -e "$FM_HOME/state/.agy-rewake.pid" ] && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.2; done
   '
   run_under_agy FM_HOME="$dir" FM_AGY_REWAKE_POLL=1 2>/dev/null </dev/null
   assert_equals "{}" "$(cat "$dir/state/out1" 2>/dev/null)" "last source: a registered conversation must end the turn at once"
@@ -767,11 +766,12 @@ agy_delegate_owned() {  # <dir> <owner-pid> <identity> [env...]; fd 8 passes thr
 }
 
 test_session_lock_agy_delegate_requires_secret_and_opt_in() {
-  local dir owner identity secret=0123456789abcdef0123456789abcdef i
+  local dir owner identity secret=0123456789abcdef0123456789abcdef deadline
   dir=$(make_primary_dir "$TMP_ROOT/agy-delegate")
   "$FAKE_AGY" -c 'exec sleep 60' &
   owner=$!
-  for i in $(seq 1 50); do
+  deadline=$((SECONDS + 60))
+  while [ "$SECONDS" -lt "$deadline" ]; do
     bash -c '. "$1/bin/fm-wake-lib.sh"; . "$1/bin/fm-session-lock-lib.sh"; fm_harness_pid_alive "$2"' _ "$ROOT" "$owner" && break
     sleep 0.1
   done

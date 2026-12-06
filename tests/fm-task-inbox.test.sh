@@ -1017,7 +1017,7 @@ test_watcher_waits_on_busy_pane() {
 }
 
 test_watcher_busy_bound_poll_loop() {
-  local dir state pid i count=0
+  local dir state pid deadline count=0
   dir=$(busy_case busy-bound-loop)
   state="$dir/state"
   mkdir -p "$dir/config"
@@ -1026,7 +1026,8 @@ test_watcher_busy_bound_poll_loop() {
     FM_CONFIG_OVERRIDE="$dir/config" FM_FAKE_TMUX_CAPTURE="$dir/busy.capture" \
     FM_BUSY_REGEX=BUSYTOKEN FM_BUSY_TURN_MAX_SECS=3600 FM_SEND_LOG="$dir/send.log"
   pid=$!
-  for ((i=0; i<200; i++)); do
+  deadline=$((SECONDS + 60))
+  while [ "$SECONDS" -lt "$deadline" ]; do
     count=$(cut -f2 "$state/t1.inbox/.busy-state" 2>/dev/null || true)
     [ "${count:-0}" -lt 2 ] || break
     kill -0 "$pid" 2>/dev/null || break

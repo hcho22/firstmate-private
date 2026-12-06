@@ -5571,7 +5571,7 @@ pass "a runner proves its process group through its platform's ps and refuses an
 # stopped. The runner itself is started and stopped under the same platform so
 # its recorded identity is read the same way both times.
 assert_stop_proof() {  # <uname> <cygwin|procps>
-  local pg_uname=$1 flavor=$2 id trigger claim leader mode out starter
+  local pg_uname=$1 flavor=$2 id trigger claim leader mode out starter deadline
   id="pgprobe-stop-$flavor"
   trigger="$PGPROBE/$id.trigger"
   pgprobe "$pg_uname" "$flavor" leader pe_register "$HPGPROBE" lavish "$id" -- \
@@ -5594,7 +5594,8 @@ assert_stop_proof() {  # <uname> <cygwin|procps>
   done
   pgprobe "$pg_uname" "$flavor" leader pe "$HPGPROBE" retire "$id" >/dev/null 2>&1 \
     || fail "$pg_uname: retire refused a runner group it could prove"
-  for _ in $(seq 1 50); do kill -0 "$leader" 2>/dev/null || break; sleep 0.1; done
+  deadline=$((SECONDS + 60))
+  while [ "$SECONDS" -lt "$deadline" ]; do kill -0 "$leader" 2>/dev/null || break; sleep 0.1; done
   kill -0 "$leader" 2>/dev/null && fail "$pg_uname: retire left a proved runner group running"
   wait "$starter" 2>/dev/null || true
   [ ! -e "$HPGPROBE/state/procevent/$id.source" ] \

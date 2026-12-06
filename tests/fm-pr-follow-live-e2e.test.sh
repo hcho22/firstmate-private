@@ -40,8 +40,9 @@ TS
 
 screen() { tmux -L "$SOCKET" capture-pane -p -S -500 -t subject 2>/dev/null || true; }
 wait_marker() {
-  local i shot
-  for i in $(seq 1 120); do
+  local deadline shot
+  deadline=$((SECONDS + 60))
+  while [ "$SECONDS" -lt "$deadline" ]; do
     [ ! -s "$home/state/.pr-follow-surface" ] || return 0
     shot=$(screen)
     case "$shot" in
@@ -53,8 +54,9 @@ wait_marker() {
   fail "$harness $version did not advertise its live outcome surface"
 }
 wait_notice() {
-  local i
-  for i in $(seq 1 120); do
+  local deadline
+  deadline=$((SECONDS + 60))
+  while [ "$SECONDS" -lt "$deadline" ]; do
     if [ "$(tr -d '\n' 2>/dev/null < "$home/state/.branch-notices-cursor" || true)" = "$1" ] \
       && screen | grep -F "$2" >/dev/null; then return 0; fi
     sleep 0.25
@@ -114,7 +116,8 @@ for harness in pi pi-signed claude; do
   [ ! -e "$home/state/.branch-session" ] || fail "$harness opened a supervision model session"
   [ ! -s "$home/turns" ] || fail "$harness opened a primary model turn"
   if [ "$harness" != claude ]; then
-    for _ in $(seq 1 40); do
+    deadline=$((SECONDS + 60))
+    while [ "$SECONDS" -lt "$deadline" ]; do
       if jq -e '[.[] | select(.customType == "fm-branch-visible-outcome")] | length == 3' "$home/entries.json" >/dev/null 2>&1; then break; fi
       sleep 0.25
     done

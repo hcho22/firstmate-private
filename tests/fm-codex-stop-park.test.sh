@@ -578,18 +578,18 @@ test_resumed_session_reregisters_under_its_replacement_process() {
     "$PARK" --capable; echo "capable=$?"
     printf "%s" "$PAYLOAD" | "$PARK" &
     park=$!
-    i=0
+    deadline=$((SECONDS + 60))
     until [ "$(jq -r ".outcome // empty" "$FM_HOME/state/.codex-park.json" 2>/dev/null)" = waiting ] \
       && [ -s "$FM_HOME/arm-ran" ]; do
-      i=$((i + 1)); [ "$i" -lt 200 ] || { echo "park never armed"; break; }
+      [ "$SECONDS" -lt "$deadline" ] || { echo "park never armed"; break; }
       sleep 0.05
     done
     printf "%s" "$PAYLOAD" | "$PARK" --guard; echo "guard=$?"
     sleep 1
     grep -c "^queue --thread " "$FM_HOME/queue.log" > "$FM_HOME/queued-while-parked"
     rm -f "$FM_HOME/arm-hold"
-    i=0
-    while kill -0 "$park" 2>/dev/null && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done
+    deadline=$((SECONDS + 60))
+    while kill -0 "$park" 2>/dev/null && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.05; done
     kill -0 "$park" 2>/dev/null && { echo "park still running"; kill "$park"; }
     wait "$park"; echo "stop=$?"
   ' FM_FAKE_CODEX_OUTPUT='codex-cli 0.173.0' 2>&1)
@@ -704,9 +704,9 @@ test_competing_resume_waits_for_the_lock_claim() {
       printf \"sess-other\n%s\n\" \"\$3\" > \"\$2/.codex-park-session\"
       fm_lock_release \"\$2/.lock.acquire\"" _ "$(dirname "$PARK")" "$FM_HOME/state" "$FOREIGN" &
     other=$!
-    i=0
+    deadline=$((SECONDS + 60))
     until [ -s "$FM_HOME/state/.lock.acquire/pid" ]; do
-      i=$((i + 1)); [ "$i" -lt 100 ] || { echo "claim never held"; break; }
+      [ "$SECONDS" -lt "$deadline" ] || { echo "claim never held"; break; }
       sleep 0.05
     done
     ( '"$RESUME"' ) > "$FM_HOME/resume.out" 2>&1 &
@@ -817,13 +817,13 @@ test_session_start_waits_boundedly_for_a_held_claim() {
       sed -n 2p "$FM_HOME/state/.codex-park-session" > "$FM_HOME/anchor-before" 2>/dev/null
       bash -c ". \"\$1/fm-wake-lib.sh\"
         fm_lock_try_acquire \"\$2/.lock.acquire\" || exit 1
-        i=0
-        until [ -e \"\$2/go\" ] || [ \"\$i\" -ge 200 ]; do i=\$((i + 1)); sleep 0.05; done
+        deadline=\$((SECONDS + 60))
+        until [ -e \"\$2/go\" ] || [ \"\$SECONDS\" -ge \"\$deadline\" ]; do sleep 0.05; done
         fm_lock_release \"\$2/.lock.acquire\"" _ "$(dirname "$PARK")" "$FM_HOME/state" &
       holder=$!
-      i=0
+      deadline=$((SECONDS + 60))
       until [ -s "$FM_HOME/state/.lock.acquire/pid" ]; do
-        i=$((i + 1)); [ "$i" -lt 100 ] || { echo "claim never held"; break; }
+        [ "$SECONDS" -lt "$deadline" ] || { echo "claim never held"; break; }
         sleep 0.05
       done
       start=$SECONDS

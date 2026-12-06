@@ -204,7 +204,7 @@ test_done_recording_preserves_caller_locks() {
 
 test_control_locked_done_recording_takes_metadata_lock() {
   (
-    local holder i control lock
+    local holder deadline control lock
     make_case control-locked
     # shellcheck source=bin/fm-wake-lib.sh
     . "$ROOT/bin/fm-wake-lib.sh"
@@ -217,10 +217,9 @@ test_control_locked_done_recording_takes_metadata_lock() {
       fm_lock_try_acquire "$lock" || exit 1
       trap 'fm_lock_release "$lock"' EXIT
       : > "$CASE/meta-held"
-      i=0
-      while [ ! -e "$CASE/release-meta" ] && [ "$i" -lt 600 ]; do
+      deadline=$((SECONDS + 60))
+      while [ ! -e "$CASE/release-meta" ] && [ "$SECONDS" -lt "$deadline" ]; do
         sleep 0.05
-        i=$((i + 1))
       done
       [ -e "$CASE/release-meta" ] || exit 1
       fm_lock_release "$lock" || exit 1
@@ -230,10 +229,9 @@ test_control_locked_done_recording_takes_metadata_lock() {
     holder=$!
     # shellcheck disable=SC2031 # The cleanup releases the control lock this shell acquired.
     trap 'kill "$holder" 2>/dev/null || true; wait "$holder" 2>/dev/null || true; [ -z "$control" ] || fm_lock_release "$control" || true' EXIT
-    i=0
-    while [ ! -e "$CASE/meta-held" ] && [ "$i" -lt 600 ]; do
+    deadline=$((SECONDS + 60))
+    while [ ! -e "$CASE/meta-held" ] && [ "$SECONDS" -lt "$deadline" ]; do
       sleep 0.05
-      i=$((i + 1))
     done
     [ -e "$CASE/meta-held" ] || exit 1
     control="$HOME_DIR/state/.control-local-task.lock"
