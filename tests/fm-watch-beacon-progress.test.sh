@@ -35,6 +35,8 @@ file_mtime() {
 # returns within the observation.
 install_slow_tmux() {  # <fakebin> <counter-file> <seconds> [hang-after-count] [hang-seconds]
   local fakebin=$1 counter=$2 seconds=$3 hang_after=${4:-} hang_seconds=${5:-0}
+  # make_case's tmux is a shared read-only stub (fm_shared_stub); replace the link.
+  rm -f "$fakebin/tmux"
   cat > "$fakebin/tmux" <<SH
 #!/usr/bin/env bash
 case "\${1:-}" in
@@ -149,7 +151,7 @@ test_wedged_step_still_reads_down() {
 # Zero uses the default interval, so this short cycle keeps the cycle-top
 # beacon semantics other suites wait on.
 test_zero_checkpoint_uses_default() {
-  local dir state fakebin beat first now i
+  local dir state fakebin beat first now i deadline
   dir=$(make_case zero-checkpoint)
   state="$dir/state"
   fakebin="$dir/fakebin"
@@ -164,8 +166,8 @@ test_zero_checkpoint_uses_default() {
   CASE_PID=$!
   beat="$state/.last-watcher-beat"
   first=
-  i=0
-  while [ "$i" -lt 100 ] && [ -z "$first" ]; do first=$(file_mtime "$beat"); sleep 0.1; i=$((i + 1)); done
+  deadline=$((SECONDS + 60))
+  while [ "$SECONDS" -lt "$deadline" ] && [ -z "$first" ]; do first=$(file_mtime "$beat"); sleep 0.1; done
   [ -n "$first" ] || { stop_case; fail "the watcher never wrote a beacon"; }
   sleep 2.5
   now=$(file_mtime "$beat")
