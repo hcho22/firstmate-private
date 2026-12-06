@@ -98,6 +98,8 @@ CONFIG="${FM_CONFIG_OVERRIDE:-$FM_HOME/config}"
 PROJECTS="${FM_PROJECTS_OVERRIDE:-$FM_HOME/projects}"
 SKILL_DIR="$FM_ROOT/.agents/skills/lavish-url"
 HELPER="$SCRIPT_DIR/fm-lavish-url.py"
+# shellcheck source=bin/fm-mkdir-lib.sh
+. "$SCRIPT_DIR/fm-mkdir-lib.sh"
 SNAPSHOTS="$FM_HOME/.lavish/snapshots"
 export FM_HOME
 
@@ -433,7 +435,7 @@ cmd_route() {
 
   claim="$STATE/lavish-url/filed/$sid.$seq"
   mkdir -p "$STATE/lavish-url/filed" || die "cannot create $STATE/lavish-url/filed"
-  if ! mkdir "$claim" 2>/dev/null; then
+  if ! fm_mkdir_exclusive "$claim" 2>/dev/null; then
     filed=$(cat "$claim/task" 2>/dev/null || true)
     [ -n "$filed" ] || die "an earlier filing of $sid $seq was interrupted; check the backlog for it, then remove $claim"
     printf 'already-filed: %s\n' "$filed"

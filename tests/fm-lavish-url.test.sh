@@ -14,6 +14,22 @@ TMP_ROOT=$(fm_test_tmproot fm-lavish-url)
 
 command -v jq >/dev/null 2>&1 || { echo "skip: jq not found"; exit 0; }
 command -v python3 >/dev/null 2>&1 || { echo "skip: python3 not found"; exit 0; }
+
+# A uutils coreutils mkdir as it behaves when another process made the path
+# first: it exits 0 without the -v line it prints for a directory it created
+# (bin/fm-mkdir-lib.sh). Put first on PATH, it reports success for a path that
+# already exists, as uutils does when it loses that race.
+UUTILS_MKDIR_BIN="$TMP_ROOT/uutils-mkdir-bin"
+mkdir -p "$UUTILS_MKDIR_BIN"
+cat > "$UUTILS_MKDIR_BIN/mkdir" <<SH
+#!/usr/bin/env bash
+if [ "\${1:-}" = --version ]; then
+  printf 'mkdir (uutils coreutils) 0.0\n'
+  exit 0
+fi
+'$(command -v mkdir)' "\$@" 2>/dev/null || [ -d "\${!#}" ]
+SH
+chmod +x "$UUTILS_MKDIR_BIN/mkdir"
 command -v tasks-axi >/dev/null 2>&1 || { echo "skip: tasks-axi not found"; exit 0; }
 
 # A home with a registry, a backlog, a fake capture browser, and a fake Lavish.
@@ -435,6 +451,12 @@ test_feedback_notification_routes_to_the_project_backlog_once() {
   out=$(lu "$home" route "$sid" 1 --file) || fail "a repeated route --file failed: $out"
   assert_equals "$task" "$(field "$out" already-filed)" "a repeated wake filed the feedback twice"
   assert_equals 1 "$(grep -c 'Lavish review feedback' "$home/data/backlog.md")" "the backlog holds a duplicate item"
+  out=$(PATH="$UUTILS_MKDIR_BIN:$PATH" lu "$home" route "$sid" 1 --file) \
+    || fail "a repeated route --file under a uutils mkdir failed: $out"
+  assert_equals "$task" "$(field "$out" already-filed)" \
+    "a filing whose claim a uutils mkdir reported as made filed the feedback twice"
+  assert_equals 1 "$(grep -c 'Lavish review feedback' "$home/data/backlog.md")" \
+    "the backlog holds a duplicate item after a uutils mkdir lost the claim race"
 
   rc=0; lu "$home" route "$sid" 2 >/dev/null 2>&1 || rc=$?
   expect_code 1 "$rc" "route accepted a sequence with no captured result"
