@@ -763,6 +763,8 @@ test_changed_bound_scales_with_the_duration_hint() {
   mkdir -p "$repo/bin" "$repo/tests"
   cp "$RUNNER" "$repo/bin/fm-test-run.sh"
   cp "$ROOT/tests/git-config-helpers.sh" "$repo/tests/"
+  # The runner reads its duration hints from the committed timings table.
+  cp "$ROOT/tests/fm-test-ci-timings.tsv" "$repo/tests/"
   # Both bounded runners log the bound they were handed and report a hang: the
   # automatic path's progress-aware guard (bound, backstop, watched output,
   # reason file) and the explicit flat bound. The guard runs the wrapped command,
