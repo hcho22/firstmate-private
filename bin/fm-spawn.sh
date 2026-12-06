@@ -203,13 +203,11 @@
 #   recorded endpoint without taking this lock, so the flag has no effect
 #   there, and a secondmate spawn never projects. Unbounded
 #   blocking on a third-party session lock is never the default.
-#   The lock is not held while `treehouse get` runs: it is released before
-#   the get and waited for again, for up to FM_TREEHOUSE_GET_MAX_SECS, once
-#   the get settles or the launch aborts before then, so a refused get still
-#   removes its projection under the lock, and retires its journal once the
-#   exact panes and workspace are confirmed gone. A lock still busy after the
-#   get refuses the launch, and abort cleanup then makes one bounded attempt,
-#   leaving the projection and its journal for inspection when that fails too.
+#   The lock is therefore never held while `treehouse get` runs. An aborted
+#   projected launch, a refused get included, takes it again with one bounded
+#   attempt before removing its projection, and retires the projection's
+#   journal once the exact panes and workspace are confirmed gone; when the
+#   lock stays busy, both are left for inspection.
 #   The exact response-derived new workspace is inserted immediately after its
 #   owning parent (firstmate or 2ndmate-<id>) contiguous child block. Ordering
 #   never authorizes lifecycle cleanup, and any unavailable, ambiguous, or
@@ -1769,7 +1767,6 @@ HERDR_PROJECTION_ABORT_WORKSPACE=
 HERDR_PROJECTION_ABORT_JOURNAL=
 HERDR_PRESENTATION_ORDER_LOCK=
 HERDR_PRESENTATION_ORDER_LOCK_HELD=0
-HERDR_PRESENTATION_RELEASED_FOR_GET=0
 SPAWN_TASK_LOCK=
 SPAWN_TASK_LOCK_HELD=0
 SPAWN_CONTROL_LOCK=
@@ -1873,11 +1870,7 @@ spawn_abort_cleanup() {
   fi
   if [ "$HERDR_PROJECTION_ABORT_CLEANUP" = 1 ] \
      && [ "$HERDR_PRESENTATION_ORDER_LOCK_HELD" != 1 ]; then
-    if [ "$HERDR_PRESENTATION_RELEASED_FOR_GET" = 1 ]; then
-      spawn_herdr_presentation_order_lock_retake "${HERDR_PROJECTION_ABORT_SESSION:-}" || true
-    else
-      spawn_herdr_presentation_order_lock_acquire "${HERDR_PROJECTION_ABORT_SESSION:-}" || true
-    fi
+    spawn_herdr_presentation_order_lock_acquire "${HERDR_PROJECTION_ABORT_SESSION:-}" || true
     if [ "$HERDR_PRESENTATION_ORDER_LOCK_HELD" != 1 ]; then
       echo "warning: herdr presentation focus lock unavailable; leaving projected task pane ${HERDR_PROJECTION_ABORT_TASK_PANE:-} and its presentation journal in place rather than cleaning them up concurrently" >&2
       HERDR_PROJECTION_ABORT_CLEANUP=0
@@ -2188,21 +2181,6 @@ spawn_herdr_presentation_order_lock_acquire() {
     attempt=$((attempt + 1))
   done
   return 1
-}
-
-# Taking back the lock released for `treehouse get` waits for it, for up to the
-# get ceiling (fm_treehouse_get_max_secs), since its other holders are short
-# presentation steps; this happens once, after the get or on an abort before
-# then. Returns 2 when the lock path cannot be resolved.
-spawn_herdr_presentation_order_lock_retake() {  # <session>
-  local deadline status
-  HERDR_PRESENTATION_RELEASED_FOR_GET=0
-  deadline=$((SECONDS + $(fm_treehouse_get_max_secs)))
-  while :; do
-    spawn_herdr_presentation_order_lock_acquire "$1" && return 0 || status=$?
-    [ "$status" -ne 2 ] || return 2
-    [ "$SECONDS" -lt "$deadline" ] || return 1
-  done
 }
 
 clear_relaunch_harness_wiring() {
@@ -6427,11 +6405,10 @@ elif [ "$RELAUNCH" -eq 1 ]; then
   fi
   [ "$KIND" = secondmate ] || validate_spawn_worktree "relaunch" "$T"
 elif [ "$KIND" != secondmate ] && [ "$BACKEND" != orca ]; then
-  # Neither the home-wide nor the session-wide lock is held across the get,
-  # whose duration scales with the host: the session-wide Herdr presentation
-  # lock would refuse every teardown and pane close on the session and flatten
-  # other homes' projections, and the home's task-set lock would refuse every
-  # other fresh dispatch here. Both are taken again once the get settles.
+  # The home's task-set lock is not held across the get, whose duration scales
+  # with the host: it would refuse every other fresh dispatch here. It is taken
+  # again once the get settles. The session-wide Herdr presentation lock was
+  # already released after the projected layout mutation (see the header).
   # Meanwhile this task's spawn lock keeps a forced teardown out of the home,
   # and an aborted projected launch takes the presentation lock again before
   # cleaning up its projection. The Treehouse project lock is the exception and
@@ -6442,10 +6419,6 @@ elif [ "$KIND" != secondmate ] && [ "$BACKEND" != orca ]; then
   # treehouse get to wait on, so it releases nothing here.
   th_task_set_released=0
   if [ "$BACKEND" != t3code ]; then
-    if [ "$HERDR_PRESENTATION_ORDER_LOCK_HELD" = 1 ]; then
-      spawn_herdr_presentation_order_lock_release
-      HERDR_PRESENTATION_RELEASED_FOR_GET=1
-    fi
     if [ "$SPAWN_TASK_SET_LOCK_HELD" = 1 ]; then
       SPAWN_TASK_SET_LOCK_HELD=0
       fm_lock_release "$SPAWN_TASK_SET_LOCK"
@@ -6648,34 +6621,18 @@ elif [ "$KIND" != secondmate ] && [ "$BACKEND" != orca ]; then
       validate_spawn_worktree "treehouse get" "$T"
     fi
   fi
-  # Everything after the get keeps the lock scope it always had, so both locks
-  # are waited for rather than refused, task-set first as at the start: their
-  # other holders are short steps of other spawns, teardowns, and pane closes,
-  # and a forced teardown that refuses this home while this task's spawn lock is
-  # held, while refusing now would strand the endpoint and worktree just made.
-  # Waiting for the task-set lock while still holding the project lock cannot
-  # deadlock, because every take of a project lock is a try that refuses rather
-  # than waits. The presentation wait is bounded by the get ceiling; a lock
-  # still busy then refuses the launch, which abort cleanup handles under that
-  # lock if it can.
+  # Everything after the get keeps the task-set lock scope it always had, so
+  # that lock is waited for rather than refused: its other holders are short
+  # steps of other spawns and a forced teardown that refuses this home while
+  # this task's spawn lock is held, while refusing now would strand the endpoint
+  # and worktree just made. Waiting for it while still holding the project lock
+  # cannot deadlock, because every take of a project lock is a try that refuses
+  # rather than waits.
   if [ "$th_task_set_released" = 1 ]; then
     fm_lock_acquire_wait "$SPAWN_TASK_SET_LOCK"
     SPAWN_TASK_SET_LOCK_HELD=1
     fm_lock_set_role "$SPAWN_TASK_SET_LOCK" task-spawn \
       || echo "warning: could not record the task-set lock holder for spawn of $ID after treehouse get; a refused concurrent spawn will name it only as another operation" >&2
-  fi
-  if [ "$HERDR_PRESENTATION_RELEASED_FOR_GET" = 1 ]; then
-    spawn_herdr_presentation_order_lock_retake "$HERDR_SES" && th_lock_status=0 || th_lock_status=$?
-    case "$th_lock_status" in
-      2)
-        echo "error: the herdr session presentation lock could not be resolved after treehouse get settled in $WT; refusing to launch without it; $(spawn_endpoint_hint)" >&2
-        exit 1
-        ;;
-      1)
-        echo "error: the herdr session presentation lock stayed held by $(fm_lock_holder_label "${FM_LOCK_HELD_PID:-}") for $(fm_treehouse_get_max_secs)s after treehouse get settled in $WT; refusing to launch without it; $(spawn_endpoint_hint)" >&2
-        exit 1
-        ;;
-    esac
   fi
 
   # Claim the pool slot for this task. Except on Herdr, whose slot

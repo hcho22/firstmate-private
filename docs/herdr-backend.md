@@ -298,11 +298,9 @@ Ordering failure never fails the task spawn.
 Firstmate does not retry, adopt, reuse, close, delete, or rename anything in response to an unavailable method, lock contention, ambiguous socket, lost response, failed move, or verification mismatch.
 The worker remains on the ordinary flat or Herdr-current-order path.
 
-A projected spawn holds the session presentation lock from its create, order, and restart binding through launch handoff, except while `treehouse get` runs in the new pane.
-The get's duration scales with the host, so the lock is released before it and waited for again, for up to `FM_TREEHOUSE_GET_MAX_SECS`, once the get settles or the launch aborts before then; until then teardowns, pane closes, and other spawns on the session proceed.
-A refused get therefore still removes its projection under the lock.
+A projected spawn holds the session presentation lock only across its create, order, and restart binding (see [Restart recovery](#restart-recovery) below for the release point), so the lock is never held while `treehouse get` runs in the new pane, and teardowns, pane closes, and other spawns on the session proceed meanwhile.
+A launch that aborts after its projection, a refused get included, takes the lock again with its usual bounded attempt before the exact projection cleanup, and leaves the task pane and journal in place with a warning when it cannot.
 Its attempt journal is retired once the exact task pane, the seeded pane, and the workspace are all confirmed gone; a seeded pane the create already pruned answers not-found and counts as gone.
-A lock still busy at that bound after the get refuses the launch, naming its holder, and abort cleanup then makes its usual bounded attempt before the exact projection cleanup, leaving the task pane and journal in place with a warning when it cannot.
 The project's own Treehouse lock is not released: it stays held across the get, so a spawn or slot return for that same project is still refused meanwhile ([Environment variables](configuration.md#environment-variables) owns the get wait).
 
 ### Cleanup and focus safety

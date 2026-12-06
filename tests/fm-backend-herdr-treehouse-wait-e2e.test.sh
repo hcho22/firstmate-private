@@ -16,11 +16,12 @@
 # dispatch is of another project, because a spawn keeps its own project's
 # Treehouse project lock across the get by design. The
 # teardown's `treehouse return` then waits behind the get's pool lock without
-# holding the presentation lock either. After its get, a projected spawn waits
-# for a busy presentation lock instead of launching without it, and refuses,
-# naming the holder and the projection it leaves, only at the get ceiling. A
-# refused get's abort cleanup waits for a busy lock the same way and removes
-# its projection and journal under it, without a warning.
+# holding the presentation lock either. The presentation lock covers only the
+# projected layout mutation, so a lock another process holds when the get
+# settles does not delay the launch. A refused get's abort cleanup takes the
+# lock again and removes its projection and journal under it, without a
+# warning; when the lock stays busy past its bounded attempt, the cleanup
+# leaves both for inspection and names the pane it left.
 # Every Herdr call goes through the guarded named-session lab helper, and lab
 # teardown verifies that the default fleet session is unchanged.
 set -u
@@ -292,7 +293,7 @@ release_presentation_lock() {
 }
 
 # From here on spawns are projected, so each one holds the session-wide
-# presentation lock from its workspace create to just before its get.
+# presentation lock across its projected layout mutation, before its get.
 printf 'on\n' > "$HOME_DIR/config/herdr-presentation-spaces"
 GATED_ID="hthw-gated-$$"
 SECOND_ID="hthw-second-$$"
@@ -326,40 +327,31 @@ wt=$(sed -n 's/^worktree=//p' "$HOME_DIR/state/$GATED_ID.meta")
 case "$wt" in "$POOL_DIR/slot-"*) ;; *) fail "meta recorded '$wt', not the worktree the gated get settled in" ;; esac
 pass "the projected spawn whose get was held open completes once the get settles"
 
-# A presentation lock that is busy when the get settles, for longer than one
-# bounded attempt, is waited for: the spawn neither launches without it nor fails.
+# The presentation lock covers only the projected layout mutation, so a lock
+# another process holds when the get settles neither delays nor refuses the launch.
 HELD_ID="hthw-held-$$"
 start_gated "$HELD_ID" "$TMP_ROOT/held.out" gate
 hold_presentation_lock
 : > "$CONTROL/release"
-"$REAL_SLEEP" 20
-if ! { kill -0 "$GATED_PID" 2>/dev/null && [ ! -e "$HOME_DIR/state/$HELD_ID.meta" ]; }; then
-  fail "the spawn did not wait for the busy presentation lock after its get: $(cat "$TMP_ROOT/held.out")"
-fi
+if wait "$GATED_PID"; then :; else fail "the spawn failed while another process held the presentation lock after its get: $(cat "$TMP_ROOT/held.out")"; fi
+grep -F "presentation focus lock unavailable" "$TMP_ROOT/held.out" >/dev/null 2>&1 \
+  && fail "the spawn wanted the presentation lock after its projection was made: $(cat "$TMP_ROOT/held.out")"
+[ -e "$HOME_DIR/state/$HELD_ID.meta" ] || fail "the spawn launched with another holder on the presentation lock recorded no task"
 release_presentation_lock
-if wait "$GATED_PID"; then :; else fail "the spawn failed after waiting for the presentation lock: $(cat "$TMP_ROOT/held.out")"; fi
-grep -E "presentation focus lock unavailable|presentation lock stayed held" "$TMP_ROOT/held.out" >/dev/null 2>&1 \
-  && fail "the spawn did not launch under the presentation lock: $(cat "$TMP_ROOT/held.out")"
-[ -e "$HOME_DIR/state/$HELD_ID.meta" ] || fail "the spawn that waited for the presentation lock recorded no task"
-pass "a projected spawn waits for a presentation lock still busy after its get and then launches under it"
+pass "a projected spawn launches after its get while another process holds the presentation lock"
 
-# A get refused while the presentation lock is busy for longer than one bounded
-# attempt: abort cleanup waits for the lock and removes the projection under it.
 workspace_count() {
   herdr workspace list | jq '.result.workspaces | length'
 }
+
+# A refused get's abort cleanup takes the presentation lock again and removes
+# its projection and journal under it, without a warning.
 REFUSED_ID="hthw-refused-$$"
 workspaces_before=$(workspace_count) || fail "could not count the lab session's workspaces"
 start_gated "$REFUSED_ID" "$TMP_ROOT/refused.out" gatefail FM_TREEHOUSE_GET_EXIT_GRACE_SECS=1
 [ "$(workspace_count)" = $((workspaces_before + 1)) ] \
   || fail "the refused-get fixture did not add exactly one projected workspace"
-hold_presentation_lock
 : > "$CONTROL/release"
-"$REAL_SLEEP" 20
-if ! { kill -0 "$GATED_PID" 2>/dev/null && [ "$(workspace_count)" = $((workspaces_before + 1)) ]; }; then
-  fail "abort cleanup of the refused get did not wait for the busy presentation lock: $(cat "$TMP_ROOT/refused.out")"
-fi
-release_presentation_lock
 if wait "$GATED_PID"; then fail "a get that exited without a worktree launched: $(cat "$TMP_ROOT/refused.out")"; fi
 out=$(cat "$TMP_ROOT/refused.out")
 case "$out" in
@@ -375,26 +367,23 @@ esac
 [ ! -e "$HOME_DIR/state/$REFUSED_ID.herdr-presentation" ] \
   || fail "abort cleanup removed the refused get's projection but left its presentation journal: $out"
 [ ! -e "$HOME_DIR/state/$REFUSED_ID.meta" ] || fail "a refused launch recorded a task"
-pass "a refused get's abort cleanup waits out a busy presentation lock and removes its projection and journal under it"
+pass "a refused get's abort cleanup removes its projection and journal under the presentation lock"
 
-# Past the get ceiling the spawn refuses, naming the holder, and abort cleanup,
-# unable to take the lock either, leaves the projection for inspection and says so.
-CEILING_ID="hthw-ceiling-$$"
-start_gated "$CEILING_ID" "$TMP_ROOT/ceiling.out" gate FM_TREEHOUSE_GET_MAX_SECS=30
+# When the lock stays busy past abort cleanup's bounded attempt, the cleanup
+# removes nothing concurrently: it leaves the projection and its journal for
+# inspection and names the pane it left.
+BUSY_ID="hthw-busy-$$"
+start_gated "$BUSY_ID" "$TMP_ROOT/busy.out" gatefail FM_TREEHOUSE_GET_EXIT_GRACE_SECS=1
 hold_presentation_lock
 : > "$CONTROL/release"
-if wait "$GATED_PID"; then fail "the spawn launched although the presentation lock stayed busy past the ceiling: $(cat "$TMP_ROOT/ceiling.out")"; fi
-out=$(cat "$TMP_ROOT/ceiling.out")
-case "$out" in
-  *"presentation lock stayed held by pid $LOCK_HOLDER_PID ("*"for 30s after treehouse get settled"*) ;;
-  *) fail "the refusal does not name the presentation lock holder and the ceiling: $out" ;;
-esac
-ceiling_pane=$(printf '%s\n' "$out" | sed -n 's/.*leaving projected task pane \([^ ]*\) and its presentation journal in place.*/\1/p')
-[ -n "$ceiling_pane" ] || fail "abort cleanup did not report the projection it left behind: $out"
-herdr pane get "$ceiling_pane" >/dev/null 2>&1 || fail "the reported projected pane $ceiling_pane is not what remains"
-[ -e "$HOME_DIR/state/$CEILING_ID.herdr-presentation" ] || fail "the presentation journal the refusal reported was not left in place"
-[ ! -e "$HOME_DIR/state/$CEILING_ID.meta" ] || fail "a refused launch recorded a task"
+if wait "$GATED_PID"; then fail "a get that exited without a worktree launched: $(cat "$TMP_ROOT/busy.out")"; fi
+out=$(cat "$TMP_ROOT/busy.out")
+busy_pane=$(printf '%s\n' "$out" | sed -n 's/.*leaving projected task pane \([^ ]*\) and its presentation journal in place.*/\1/p')
+[ -n "$busy_pane" ] || fail "abort cleanup did not report the projection it left behind: $out"
+herdr pane get "$busy_pane" >/dev/null 2>&1 || fail "the reported projected pane $busy_pane is not what remains"
+[ -e "$HOME_DIR/state/$BUSY_ID.herdr-presentation" ] || fail "the presentation journal the cleanup reported was not left in place"
+[ ! -e "$HOME_DIR/state/$BUSY_ID.meta" ] || fail "a refused launch recorded a task"
 release_presentation_lock
-pass "a presentation lock still busy at the get ceiling refuses the launch, naming its holder and the projection left behind"
+pass "abort cleanup that cannot take a busy presentation lock leaves the projection and its journal and names the pane"
 
 echo "# all fm-backend-herdr-treehouse-wait-e2e tests passed"

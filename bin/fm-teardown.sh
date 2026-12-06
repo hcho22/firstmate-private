@@ -3593,8 +3593,8 @@ teardown_herdr_locks_release_for_return() {
 }
 
 # Take back <session>'s lock if a return released it, waiting up to the get
-# ceiling (fm_treehouse_get_max_secs) as the spawn does after its get, and
-# re-proving the session identity the preflight proved. Succeeds when nothing
+# ceiling (fm_treehouse_get_max_secs), since its other holders are short
+# presentation steps, and re-proving the session identity the preflight proved. Succeeds when nothing
 # was released for <session>; a lock not taken back is dropped for good, so the
 # caller's refusal stands without a second wait.
 teardown_herdr_retake_released() {  # <session>
