@@ -274,8 +274,8 @@ test_enrolled_issue_replies() {
   forge_home "$home"
   : > "$home/config/contribution-issue-replies"
   printf 'HomeAccount\n' > "$home/forge/issue-opener"
-  record="$home/data/filed/contributions.json"
   with_home "$home" "$tool" enroll filed "$url" || fail 'could not enroll the issue'
+  record=$(task_data_path "$home" filed contributions.json)
   jq -e --arg url "$url" '.records | length == 1 and .[0].url == $url and .[0].kind == "issue"
     and .[0].observation == null' "$record" >/dev/null || fail 'missing enrolled issue record'
   with_home "$home" "$tool" owned | jq -e 'length == 1 and .[0].url == "https://github.com/o/r/pull/8"' >/dev/null \
@@ -1090,10 +1090,10 @@ test_oldest_observations_use_the_whole_rotation() {
       || fail "oldest-observation order at sweep $cycle was $(cat "$home/forge/order"), expected $actual"
   done
   jq -e '.records[0].observation.state == "merged" and .records[0].error == null' \
-    "$home/data/late-terminal/contributions.json" >/dev/null || fail 'terminal settlement consumed a read slot'
-  jq -e --slurpfile owner "$home/data/delivery/contributions.json" '.records[0] | {checked_at,error,observation}
+    "$(task_data_path "$home" late-terminal contributions.json)" >/dev/null || fail 'terminal settlement consumed a read slot'
+  jq -e --slurpfile owner "$(task_data_path "$home" delivery contributions.json)" '.records[0] | {checked_at,error,observation}
     == ($owner[0].records[0] | {checked_at,error,observation})' \
-    "$home/data/duplicate/contributions.json" >/dev/null || fail 'duplicate owner did not receive the shared observation'
+    "$(task_data_path "$home" duplicate contributions.json)" >/dev/null || fail 'duplicate owner did not receive the shared observation'
   pass 'five due URLs rotate within ceil(5/2) sweeps, oldest first with URL ties and one attempt per URL'
 }
 
@@ -1176,7 +1176,7 @@ test_scheduler_accepts_owner_created_mid_poll() {
   [ -z "$out" ] || fail "mid-poll owner creation printed a diagnostic: $out"
   jq -e --arg now "$NOW" '.records | length == 1 and .[0].url == "https://github.com/o/r/pull/10"
     and .[0].checked_at == $now and .[0].observation.state == "open" and (.[0] | has("attempted_at") | not)' \
-    "$home/data/delivery/contributions.json" >/dev/null || fail 'the successful observation was not preserved exactly as an owner record'
+    "$(task_data_path "$home" delivery contributions.json)" >/dev/null || fail 'the successful observation was not preserved exactly as an owner record'
   jq -e --arg now "$NOW" '.attempts["https://github.com/o/r/pull/8"] == $now' \
     "$home/state/contributions-poll.json" >/dev/null || fail 'a later budget refusal lost its URL scheduling attempt'
   pass 'a newly created owner keeps its observation while a later refused URL updates only scheduler state'
