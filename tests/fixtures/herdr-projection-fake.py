@@ -104,6 +104,18 @@ with (root / "model.lock").open("w") as lock:
             result = {kind: found[0]}
         else:
             error = {"code": kind + "_not_found"}
+    elif command == ("pane", "process-info"):
+        # This repository's worktree check reads the foreground group leader's
+        # cwd here (fm_backend_herdr_current_path): the same shell pane get reports.
+        ident = option("--pane")
+        found = [item for item in panes if item["pane_id"] == ident]
+        if found:
+            result = {"type": "pane_process_info", "process_info": {
+                "pane_id": ident, "shell_pid": 4242, "foreground_process_group_id": 4242,
+                "foreground_processes": [{"pid": 4242, "name": "bash", "argv0": "bash",
+                                          "argv": ["bash"], "cwd": found[0]["foreground_cwd"]}]}}
+        else:
+            error = {"code": "pane_not_found"}
     elif command in (("tab", "close"), ("pane", "close")):
         tid = args[2] if args[0] == "tab" else next(
             item["tab_id"] for item in panes if item["pane_id"] == args[2])
