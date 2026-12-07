@@ -63,8 +63,12 @@ test_brief_section_names_the_recipe_and_the_proposal() {
   assert_not_contains "$out" "This project has a saved check recipe" "an absent recipe was described as saved"
   assert_contains "$out" "save the steps that worked as that file before you report done" \
     "the worker was not told to save the steps that worked"
-  assert_contains "$out" "If the recipe is broken or incomplete for the code you started from, fix that file as part of this task." \
-    "the worker was not told to fix a broken recipe"
+  assert_contains "$out" "If the recipe is broken or incomplete for the project's current default branch, fix that file as part of this task." \
+    "the worker was not told to fix a recipe broken for the default branch"
+  assert_contains "$out" "Judge that against the default branch as it is now, not the code you started from" \
+    "the worker was not told to judge the recipe against the current default branch"
+  assert_not_contains "$out" "broken or incomplete for the code you started from" \
+    "a worker whose branch is behind was still told to fix the recipe for its own start point"
   assert_contains "$out" "write the version your change needs to \`$q_proposal\` instead" \
     "the worker was not told where a change-specific recipe goes"
   assert_contains "$out" "\`'$ROOT/bin/fm-check-recipe.sh' --help\`" "the section did not point at the format owner"

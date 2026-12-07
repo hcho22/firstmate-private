@@ -31,7 +31,10 @@
 # section brief-section prints, which names the recipe and tells the worker to
 # use it rather than working the steps out again, to save the steps that worked
 # there when it had to work them out, and to fix it in place when it is broken
-# or incomplete for the code the worker started from. A worker whose own change
+# or incomplete for the project's current default branch. That is judged against
+# the default branch as it is now, never the code the worker started from, so a
+# worker whose branch is behind does not revert a recipe that a change landed
+# after it started already updated. A worker whose own change
 # alters how the app launches or is checked writes the version that change
 # needs to its task folder instead, as data/<ProjectDir>/<task-id>/check-recipe.sh,
 # so the saved recipe keeps matching the default branch rather than one
@@ -127,7 +130,8 @@ cmd_brief_section() {
   fi
   printf '%s\n' \
     "If you have to work out how to launch or check the app, save the steps that worked as that file before you report done, so the next worker reuses them instead of rediscovering them." \
-    "If the recipe is broken or incomplete for the code you started from, fix that file as part of this task." \
+    "If the recipe is broken or incomplete for the project's current default branch, fix that file as part of this task." \
+    "Judge that against the default branch as it is now, not the code you started from: when your branch is behind it, the saved recipe may already describe a change that landed after you started, so leave that file alone." \
     "If your own change alters how the app launches or is checked, leave that file alone and write the version your change needs to \`$proposal\` instead; it replaces the saved recipe when your change lands." \
     "Those two files are the only check recipe paths outside your worktree that you may write." \
     "\`$(shell_quote "$FM_ROOT/bin/fm-check-recipe.sh") --help\` describes the recipe format in full."
