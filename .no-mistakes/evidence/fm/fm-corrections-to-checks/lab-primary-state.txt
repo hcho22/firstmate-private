@@ -1,0 +1,28 @@
+$ cat data/corrections.jsonl
+{"event":"class","at":"2026-12-07T05:54:27Z","class":"branch-before-edit","summary":"create the task branch before editing"}
+{"event":"correction","at":"2026-12-07T05:54:27Z","class":"branch-before-edit","project":"alpha","task":"t1","note":"alpha worker edited main directly on task t1"}
+{"event":"correction","at":"2026-12-07T05:56:26Z","class":"branch-before-edit","project":"beta","task":"t7","note":"beta worker committed straight to main on task t7 instead of creating its task branch first"}
+{"event":"enforce","at":"2026-12-07T05:56:41Z","class":"branch-before-edit","task":"automatic-check-workers-must-create-the-83"}
+
+$ fm-corrections.sh classes
+branch-before-edit	2	check-filed	create the task branch before editing
+
+$ fm-tasks-axi.sh show automatic-check-workers-must-create-the-83
+task:
+  id: automatic-check-workers-must-create-the-83
+  title: "automatic check: workers must create the task branch before editing"
+  state: queued
+  blocked: no
+  blocked_by: none
+  held: no
+  hold_reason: "-"
+  hold_kind: "-"
+  hold_until: "-"
+  kind: ship
+  repo: firstmate
+  priority: "-"
+  created: 2026-12-06
+  closed: "-"
+  deps: none
+  links: none
+  body: "Automatic check for correction class `branch-before-edit` (create the task branch before editing).\n\nCorrections (bin/fm-corrections.sh history branch-before-edit):\n- alpha / t1: alpha worker edited main directly on task t1\n- beta / t7: beta worker committed straight to main on task t7 instead of creating its task branch first\n\nThe check lives in firstmate's own tooling (a worker-operation mistake, not one project's code), for example a spawn, brief, or delivery guard.\nIt must fail when a ship wo\n... (truncated, 1003 chars total - use --full to see complete text)"

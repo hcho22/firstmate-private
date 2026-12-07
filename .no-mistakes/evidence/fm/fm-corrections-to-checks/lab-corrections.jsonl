@@ -1,0 +1,4 @@
+{"event":"class","at":"2026-12-07T06:02:04Z","class":"no-push-to-default-branch","summary":"Workers never push (force or otherwise) to a project's default branch; changes land only through the selected delivery path (PR or approved local-only merge)"}
+{"event":"correction","at":"2026-12-07T06:02:05Z","class":"no-push-to-default-branch","project":"alpha","task":"t-1","note":"alpha worker on t-1 force-pushed over the shared main branch instead of opening a PR"}
+{"event":"correction","at":"2026-12-07T06:03:58Z","class":"no-push-to-default-branch","project":"beta","task":"t-9","note":"beta worker on t-9 committed its fix directly onto beta's master and pushed it, skipping the PR"}
+{"event":"enforce","at":"2026-12-07T06:04:17Z","class":"no-push-to-default-branch","task":"worker-no-default-push-guard"}

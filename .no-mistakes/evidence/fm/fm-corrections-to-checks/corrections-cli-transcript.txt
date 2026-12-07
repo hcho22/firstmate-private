@@ -1,0 +1,98 @@
+# jq: jq-1.6 (host default, anaconda)
+
+$ fm-corrections.sh classes
+[exit 0]
+
+$ fm-corrections.sh record branch-before-edit --project alpha --note worker edited main directly --task t1
+fm-corrections: unknown class: branch-before-edit; reuse a known class below when this is the same mistake, or pass --new --summary <text> for a new one
+  (no classes recorded yet)
+[exit 1]
+
+$ fm-corrections.sh record branch-before-edit --new --summary create the task branch before editing --project alpha --note worker edited main directly --task t1
+branch-before-edit	1	watching
+[exit 0]
+
+$ fm-corrections.sh due
+[exit 0]
+
+$ fm-corrections.sh record branch-before-edit --project alpha --note same correction captured again in stow sweep --task t1
+fm-corrections: class branch-before-edit already has a correction recorded for task t1
+[exit 1]
+
+$ fm-corrections.sh record edited-main-again --project beta --note beta worker committed to main
+fm-corrections: unknown class: edited-main-again; reuse a known class below when this is the same mistake, or pass --new --summary <text> for a new one
+  branch-before-edit	create the task branch before editing
+[exit 1]
+
+$ fm-corrections.sh record branch-before-edit --project beta --note beta worker committed to main --task t7
+branch-before-edit	2	due
+due: branch-before-edit recurred (2 corrections from alpha, beta): file an automatic check for it, or waive it as note-only
+[exit 0]
+
+$ fm-corrections.sh due
+branch-before-edit	2	alpha,beta	create the task branch before editing
+[exit 0]
+
+$ fm-corrections.sh history branch-before-edit
+2026-12-07T05:53:42Z	class	-	-	create the task branch before editing
+2026-12-07T05:53:42Z	correction	alpha	t1	worker edited main directly
+2026-12-07T05:53:44Z	correction	beta	t7	beta worker committed to main
+[exit 0]
+
+$ fm-corrections.sh enforce branch-before-edit --task fm-42
+branch-before-edit	2	check-filed
+[exit 0]
+
+$ fm-corrections.sh due
+[exit 0]
+
+$ fm-corrections.sh record branch-before-edit --project gamma --note gamma worker edited main --task t9
+branch-before-edit	3	check-filed
+recurred: branch-before-edit already has a check filed as fm-42; confirm it landed and catches this case
+[exit 0]
+
+$ fm-corrections.sh record pr-needs-screenshot --new --summary ready message includes visual proof --project alpha --note no screenshot
+pr-needs-screenshot	1	watching
+[exit 0]
+
+$ fm-corrections.sh record pr-needs-screenshot --project alpha --note again no screenshot
+pr-needs-screenshot	2	due
+due: pr-needs-screenshot recurred (2 corrections from alpha): file an automatic check for it, or waive it as note-only
+[exit 0]
+
+$ fm-corrections.sh waive pr-needs-screenshot --reason judgment of what counts as visible proof
+pr-needs-screenshot	2	note-only
+[exit 0]
+
+$ fm-corrections.sh record pr-needs-screenshot --project beta --note third time
+pr-needs-screenshot	3	note-only
+recurred: pr-needs-screenshot was waived as note-only (judgment of what counts as visible proof); revisit whether a check can catch it now
+[exit 0]
+
+$ fm-corrections.sh classes
+branch-before-edit	3	check-filed	create the task branch before editing
+pr-needs-screenshot	3	note-only	ready message includes visual proof
+[exit 0]
+
+$ fm-corrections.sh record Bad_Class --new --summary x --project a --note n
+fm-corrections: class must be lowercase letters and digits joined by single dashes: Bad_Class
+[exit 2]
+
+$ fm-corrections.sh waive pr-needs-screenshot
+fm-corrections: waive needs --reason saying why no automatic check can catch it
+[exit 2]
+
+$ cat data/corrections.jsonl
+{"event":"class","at":"2026-12-07T05:53:42Z","class":"branch-before-edit","summary":"create the task branch before editing"}
+{"event":"correction","at":"2026-12-07T05:53:42Z","class":"branch-before-edit","project":"alpha","task":"t1","note":"worker edited main directly"}
+{"event":"correction","at":"2026-12-07T05:53:44Z","class":"branch-before-edit","project":"beta","task":"t7","note":"beta worker committed to main"}
+{"event":"enforce","at":"2026-12-07T05:53:46Z","class":"branch-before-edit","task":"fm-42"}
+{"event":"correction","at":"2026-12-07T05:53:47Z","class":"branch-before-edit","project":"gamma","task":"t9","note":"gamma worker edited main"}
+{"event":"class","at":"2026-12-07T05:53:48Z","class":"pr-needs-screenshot","summary":"ready message includes visual proof"}
+{"event":"correction","at":"2026-12-07T05:53:49Z","class":"pr-needs-screenshot","project":"alpha","task":null,"note":"no screenshot"}
+{"event":"correction","at":"2026-12-07T05:53:50Z","class":"pr-needs-screenshot","project":"alpha","task":null,"note":"again no screenshot"}
+{"event":"waive","at":"2026-12-07T05:53:51Z","class":"pr-needs-screenshot","reason":"judgment of what counts as visible proof"}
+{"event":"correction","at":"2026-12-07T05:53:52Z","class":"pr-needs-screenshot","project":"beta","task":null,"note":"third time"}
+
+$ git -C lab status (is record tracked?)
+fatal: not a git repository (or any of the parent directories): .git

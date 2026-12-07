@@ -1,0 +1,109 @@
+$ fm-corrections.sh classes
+[exit 0]
+
+$ fm-corrections.sh record branch-before-edit --project alpha --note worker edited main directly --task t-1
+fm-corrections: unknown class: branch-before-edit; reuse a known class below when this is the same mistake, or pass --new --summary <text> for a new one
+  (no classes recorded yet)
+[exit 1]
+
+$ fm-corrections.sh record branch-before-edit --new --summary Create a task branch before editing any file --project alpha --note worker edited main directly --task t-1
+branch-before-edit	1	watching
+[exit 0]
+
+$ fm-corrections.sh classes
+branch-before-edit	1	watching	Create a task branch before editing any file
+[exit 0]
+
+$ fm-corrections.sh record branch-before-edit --project alpha --note same correction captured again in stow sweep --task t-1
+fm-corrections: class branch-before-edit already has a correction recorded for task t-1
+[exit 1]
+
+$ fm-corrections.sh due
+[exit 0]
+
+$ fm-corrections.sh record branch-before-edit --new --summary dup --project beta --note x
+fm-corrections: class branch-before-edit already exists; record this correction under it without --new
+[exit 1]
+
+$ fm-corrections.sh record Bad_Class --new --summary s --project beta --note x
+fm-corrections: class must be lowercase letters and digits joined by single dashes: Bad_Class
+[exit 2]
+
+$ fm-corrections.sh record branch-before-edit --project beta --note beta worker also committed straight to main --task t-7
+branch-before-edit	2	due
+due: branch-before-edit recurred (2 corrections from alpha, beta): file an automatic check for it, or waive it as note-only
+[exit 0]
+
+$ fm-corrections.sh due
+branch-before-edit	2	alpha,beta	Create a task branch before editing any file
+[exit 0]
+
+$ fm-corrections.sh history branch-before-edit
+2026-12-07T06:00:06Z	class	-	-	Create a task branch before editing any file
+2026-12-07T06:00:06Z	correction	alpha	t-1	worker edited main directly
+2026-12-07T06:00:08Z	correction	beta	t-7	beta worker also committed straight to main
+[exit 0]
+
+$ fm-corrections.sh enforce branch-before-edit --task fm-42
+branch-before-edit	2	check-filed
+[exit 0]
+
+$ fm-corrections.sh due
+[exit 0]
+
+$ fm-corrections.sh record branch-before-edit --project gamma --note third repeat after check filed
+branch-before-edit	3	check-filed
+recurred: branch-before-edit already has a check filed as fm-42; confirm it landed and catches this case
+[exit 0]
+
+$ fm-corrections.sh record tone-in-replies --new --summary Keep captain replies in outcome terms --project firstmate --note jargon in reply
+tone-in-replies	1	watching
+[exit 0]
+
+$ fm-corrections.sh record tone-in-replies --project firstmate --note jargon again
+tone-in-replies	2	due
+due: tone-in-replies recurred (2 corrections from firstmate): file an automatic check for it, or waive it as note-only
+[exit 0]
+
+$ fm-corrections.sh waive tone-in-replies --reason communication tone no tool can read
+tone-in-replies	2	note-only
+[exit 0]
+
+$ fm-corrections.sh record tone-in-replies --project firstmate --note third time
+tone-in-replies	3	note-only
+recurred: tone-in-replies was waived as note-only (communication tone no tool can read); revisit whether a check can catch it now
+[exit 0]
+
+$ fm-corrections.sh enforce tone-in-replies --task fm-43
+tone-in-replies	3	check-filed
+[exit 0]
+
+$ fm-corrections.sh classes
+branch-before-edit	3	check-filed	Create a task branch before editing any file
+tone-in-replies	3	check-filed	Keep captain replies in outcome terms
+[exit 0]
+
+$ fm-corrections.sh due
+[exit 0]
+
+$ fm-corrections.sh enforce nonexistent --task fm-1
+fm-corrections: unknown class: nonexistent; see the known classes below
+  branch-before-edit	Create a task branch before editing any file
+  tone-in-replies	Keep captain replies in outcome terms
+[exit 1]
+
+--- data/corrections.jsonl ---
+{"event":"class","at":"2026-12-07T06:00:06Z","class":"branch-before-edit","summary":"Create a task branch before editing any file"}
+{"event":"correction","at":"2026-12-07T06:00:06Z","class":"branch-before-edit","project":"alpha","task":"t-1","note":"worker edited main directly"}
+{"event":"correction","at":"2026-12-07T06:00:08Z","class":"branch-before-edit","project":"beta","task":"t-7","note":"beta worker also committed straight to main"}
+{"event":"enforce","at":"2026-12-07T06:00:10Z","class":"branch-before-edit","task":"fm-42"}
+{"event":"correction","at":"2026-12-07T06:00:11Z","class":"branch-before-edit","project":"gamma","task":null,"note":"third repeat after check filed"}
+{"event":"class","at":"2026-12-07T06:00:12Z","class":"tone-in-replies","summary":"Keep captain replies in outcome terms"}
+{"event":"correction","at":"2026-12-07T06:00:12Z","class":"tone-in-replies","project":"firstmate","task":null,"note":"jargon in reply"}
+{"event":"correction","at":"2026-12-07T06:00:13Z","class":"tone-in-replies","project":"firstmate","task":null,"note":"jargon again"}
+{"event":"waive","at":"2026-12-07T06:00:13Z","class":"tone-in-replies","reason":"communication tone no tool can read"}
+{"event":"correction","at":"2026-12-07T06:00:14Z","class":"tone-in-replies","project":"firstmate","task":null,"note":"third time"}
+{"event":"enforce","at":"2026-12-07T06:00:15Z","class":"tone-in-replies","task":"fm-43"}
+--- git check-ignore in lab ---
+fatal: not a git repository (or any of the parent directories): .git
+fatal: not a git repository (or any of the parent directories): .git

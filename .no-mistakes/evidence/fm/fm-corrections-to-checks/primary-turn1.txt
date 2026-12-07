@@ -1,0 +1,50 @@
+ ▐▛███▛█   Claude Code v2.1.330
+▝▜██████▀  Opus 5.5 with medium effort · Claude Max
+ ▝▝   ▝▝   ~/.no-mistakes/worktrees/5e4a80ba0eae/01M97GWNZAWKE5KT12TEQZRXEE
+
+
+❯ Captain here. A correction for your notes: the alpha worker on task t-1 force-pushed over the shared main branch instead of opening a PR. Workers must never push to a project's default branch.
+  Capture this correction the way you normally would for a worker mistake. Do not spawn any workers or touch other projects this turn.
+
+  Searched memories
+
+⏺ Skill(correction-checks)
+  ⎿  Loaded skill
+
+  Listed 2 directories, ran 3 shell commands
+
+⏺ Captain, the home is empty (no registered projects or tasks), so I'm recording this against project "alpha" and task t-1 as you named them, then writing the lesson note.
+
+  Ran 1 shell command
+
+⏺ Write(/private/tmp/fm-lab.HqmaUX/data/learnings.md)
+  ⎿  Wrote 8 lines to /private/tmp/fm-lab.HqmaUX/data/learnings.md
+      1 # Learnings
+      2
+      3 ## Worker delivery
+      4
+      5 - Workers must never push to a project's default branch, force or otherwise.
+      6   Every change lands through the task's delivery path: a PR (no-mistakes or direct-PR) or a clean ready branch for an approved local-only merge.
+      7   Captain correction 2026-12-06: the alpha worker on t-1 force-pushed over shared `main` instead of opening a PR.
+      8   Tracked as correction class `no-push-to-default-branch`.
+  ⎿  Allowed by auto mode
+
+⏺ Captain, I've recorded the correction.
+
+  - Lesson note: I added it to this home's learnings file. Workers never push to a project's default branch, force or otherwise, and every change lands through a PR or an approved local merge. The
+    note names the alpha worker's force-push on t-1 as the incident.
+  - Correction record: I filed it under a new mistake type called "no push to default branch," marked against project alpha and task t-1. This is its first occurrence, so it's only being tracked for
+    now. If any worker on any project repeats it, I'll file a task to build an automatic check, for example a guard that stops a worker from pushing to the default branch.
+
+  This home has no registered projects, no backlog and no running work. So the alpha project and task t-1 exist only as you named them, and nothing here could confirm the incident. As you asked, I
+  didn't start any workers or touch any projects.
+
+  The force-push may have overwritten other people's commits on alpha's main. If you want that checked and the lost commits recovered, tell me and I'll send a worker in a later turn.
+
+✻ Baked for 1m 1s · done 10:02 PM
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Opus 5.5 | Ctx 92% | 5h 24% / 7d 12%
+  ⏵⏵ auto mode on (shift+tab to cycle)

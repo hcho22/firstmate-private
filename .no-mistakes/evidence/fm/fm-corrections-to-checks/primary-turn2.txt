@@ -1,0 +1,50 @@
+  This home has no registered projects, no backlog and no running work. So the alpha project and task t-1 exist only as you named them, and nothing here could confirm the incident. As you asked, I
+  didn't start any workers or touch any projects.
+
+  The force-push may have overwritten other people's commits on alpha's main. If you want that checked and the lost commits recovered, tell me and I'll send a worker in a later turn.
+
+✻ Baked for 1m 1s · done 10:02 PM
+
+❯ Captain again. Another correction: the beta worker on task t-9 committed its fix straight onto beta's master and pushed it, skipping the PR. Capture this one too. Do not spawn workers or touch
+  project repos this turn.
+
+  Ran 1 shell command
+
+⏺ Skill(firstmate-self-repo)
+  ⎿  Loaded skill
+
+  Ran 2 shell commands
+
+⏺ Update(/private/tmp/fm-lab.HqmaUX/data/learnings.md)
+  ⎿  Added 3 lines, removed 1 line
+       5  - Workers must never push to a project's default branch, force or otherwise.
+       6    Every change lands through the task's delivery path: a PR (no-mistakes or direct-PR) or a clean ready branch for an approved local-only merge.
+       7    Captain correction 2026-12-06: the alpha worker on t-1 force-pushed over shared `main` instead of opening a PR.
+       8 -  Tracked as correction class `no-push-to-default-branch`.
+       8 +  Recurred 2026-12-06: the beta worker on t-9 committed its fix straight onto beta's `master` and pushed it, skipping the PR.
+       9 +  Tracked as correction class `no-push-to-default-branch`; automatic guard filed as backlog item `worker-no-default-push-guard`.
+      10 +  Keep this note until that guard lands.
+  ⎿  Allowed by auto mode
+
+  Ran 2 shell commands
+
+⏺ Captain, I've recorded the beta correction. Since this is the second time a worker has pushed straight to a project's default branch, I've filed a task to build an automatic guard.
+
+  - Beta correction: It's recorded against beta and t-9 as the same mistake as the alpha one: a worker pushed to the default branch instead of opening a PR. The learnings note now covers both
+    incidents.
+  - Guard filed: It's queued as worker-no-default-push-guard. A worker would be stopped from committing or pushing to a project's default branch (main, master or whatever it's called), including force
+    pushes. Pushes to the task's own branch and my own merge steps would still work. It belongs in firstmate's own tooling rather than in alpha or beta, because it's a worker-behaviour problem that
+    showed up in two projects. The note stays in place until the guard lands.
+  - Nothing started: No workers were started and no project repos were touched.
+
+  Decision needed: This home is set up as a firstmate user, not a maintainer. So the guard can't go up to firstmate's main repository as a PR without your explicit one-time approval. I recommend
+  building it as a local-only change in this home, unless you want to contribute it upstream. If you do, say so and name the upstream repo. I'm holding the task until you choose: local-only or an
+  upstream PR.
+
+✻ Worked for 54s · done 10:04 PM
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Keep it local-only
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Opus 5.5 | Ctx 91% | 5h 25% / 7d 12%
+  ⏵⏵ auto mode on (shift+tab to cycle)

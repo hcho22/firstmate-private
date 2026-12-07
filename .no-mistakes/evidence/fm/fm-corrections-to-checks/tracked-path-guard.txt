@@ -1,0 +1,7 @@
+# home is a git work tree with data/ NOT ignored
+fm-corrections: refusing to write /var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T//fm-tracked.LVKRhv/data/corrections.jsonl: it is not ignored by the git work tree that contains it
+[exit 1]
+(data dir listing above - expect empty)
+# after adding data/ to .gitignore
+x-rule	1	watching
+[exit 0]

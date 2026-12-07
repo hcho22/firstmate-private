@@ -1,0 +1,10 @@
+$ FM_HOME=<git repo with no ignore rule> fm-corrections.sh record x --new --summary s --project p --note n
+fm-corrections: refusing to write /var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T//fm-lab.1aiOY2/trackedhome/data/corrections.jsonl: it is not ignored by the git work tree that contains it
+[exit 1]
+$ (after adding data/ to .gitignore)
+x	1	watching
+[exit 0]
+$ git status --porcelain
+?? .gitignore
+$ 8 concurrent writers
+x	9	due	s

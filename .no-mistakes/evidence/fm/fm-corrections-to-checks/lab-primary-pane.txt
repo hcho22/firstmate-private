@@ -1,0 +1,34 @@
+ ▐▛███▛█   Claude Code v2.1.330
+▝▜██████▀  Opus 5.5 with medium effort · Claude Max
+ ▝▝   ▝▝   ~/.no-mistakes/worktrees/5e4a80ba0eae/01M97GWNZAWKE5KT12TEQZRXEE
+❯ Captain here. Correction: the beta worker on task t7 committed straight to main instead of creating its task branch first. That is wrong - workers must create the task branch before editing. Please
+  capture this correction the way firstmate normally does. Don't spawn any workers or touch any real projects; this is a lab home.
+⏺ Skill(correction-checks)
+  ⎿  Loaded skill
+  Ran 5 shell commands
+⏺ Captain, I've logged the correction. It's the second time a worker has edited main before creating its task branch (alpha did it on t1), so I'm now filing work to build an automatic check for it.
+  Ran 2 shell commands
+⏺ Now marking the class as having a check filed, and keeping the written note.
+  Ran 1 shell command
+⏺ Captain, I've recorded the correction, and since it's the second time this has happened I've queued work to build an automatic check for it.
+  - It's a repeat. I filed it under the same rule as the alpha worker's mistake on t1: "create the task branch before editing." Two workers have now broken it, so per the usual policy it needs an
+    automatic check, not just another note.
+  - The check is queued. I added a work item, automatic-check-workers-must-create-the-83, to build the check into firstmate's own tooling. The check must flag a worker whose commits land on main or
+    any branch other than its own task branch, and pass a worker that branched first. The correction record now shows the check as filed.
+  - I saved the note for now. The rule is in this lab home's learnings file and stays there until the check lands.
+  - I haven't started any work. No workers were spawned and no projects were touched. The work item is queued and won't start without you.
+  Before that check can be built, two things need your word:
+  1. Whether this home may publish changes to the firstmate repository at all. It currently runs as an ordinary user, so you'd need to grant that for this one task.
+  2. Firstmate isn't registered as a project in this home, so the item uses the default: full validation, and you approve the merge.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Teach auto mode about your environment?
+  Auto mode works better when it knows your environment. Takes about a minute.
+  ❯ 1. Yes
+    2. Not now
+    3. Don't show again
+  Enter to confirm · Esc to cancel
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Opus 5.5 | Ctx 92% | 5h 20% / 7d 12%
+  ⏵⏵ auto mode on (shift+tab to cycle)
