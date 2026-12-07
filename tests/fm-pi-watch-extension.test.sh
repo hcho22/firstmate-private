@@ -93,9 +93,11 @@ ARM_READY_TIMEOUT_MS=2000
 # One owner for how long every node poll below waits for an expected signal
 # before it falls through to its named assertion. A heavily loaded machine has
 # delivered signals tens of seconds late, so the deadline sits far above that
-# and above any sum of the readiness budgets a test spends. A signal that never
-# arrives still fails its case well inside the CI job cap instead of hanging the
-# shard.
+# and above any sum of the readiness budgets a test spends. Every arm a plugin
+# starts also runs the host's login profile, which no fixture controls, so a
+# poll for an expected signal must not keep a fixed budget of its own. A signal
+# that never arrives still fails its case well inside the CI job cap instead of
+# hanging the shard.
 export FM_PI_TEST_WAIT_MS=120000
 
 # pi_rerun_until_started <file-prefix> <scenario-function>
@@ -927,7 +929,9 @@ writeFileSync(`${process.env.FM_HOME}/state/.lock`, `${process.pid}\n`);
 const mod = await import(pathToFileURL(process.env.PLUGIN).href);
 mod.default(pi);
 await tool.execute("exit-once-arm", {}, undefined, undefined, {});
-for (let i = 0; i < 150 && prompts.length === 0; i += 1) await sleep(20);
+for (const end = performance.now() + Number(process.env.FM_PI_TEST_WAIT_MS); prompts.length === 0 && performance.now() < end;) {
+  await sleep(20);
+}
 // The split tail and the drained line both land 300ms after exit; wait well
 // past that so a second delivery has time to show up.
 await sleep(1000);
