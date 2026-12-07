@@ -1,0 +1,10 @@
+79-The move IS the acknowledgement: without it firstmate rings again and eventually treats you as stuck. An empty or absent inbox needs no action.
+80-
+81:# Feature map
+82-This project keeps a feature map in `FEATURE_MAP.md` at its repository root: the user-facing names of its screens, areas, and features, where each one sits, and what it does.
+83-Read it before you work on, look for, or describe any part of the user interface, and use its names in your work and reports, so a description such as "the thing in the top-left" means the same feature to you, firstmate, and every other worker.
+84-A change you deliver that adds, renames, moves, or removes a user-facing screen or feature updates the map in that same change.
+85-Read `/Users/hcho/.no-mistakes/worktrees/5e4a80ba0eae/01M97HP9VA6J5V6JPTGPWWETSG/.agents/skills/feature-map/SKILL.md` before you edit the map, and whenever a description in your task fits no entry or several; it owns the map's format and upkeep.
+86-
+87-# Definition of done
+88-Write your findings to `/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T//fm-lab.RIpTWX/data/demo-app/fmap-scout/report.md`.

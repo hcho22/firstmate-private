@@ -1,0 +1,18 @@
+$ FM_HOME=$LAB bin/fm-brief.sh fmap-ship demo-app --mode no-mistakes
+scaffolded: /var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T//fm-lab.RIpTWX/data/demo-app/fmap-ship/brief.md (ship, mode=no-mistakes; replace {TASK} and {FIRSTMATE_SPEC})
+rc=0
+$ FM_HOME=$LAB bin/fm-brief.sh fmap-scout demo-app --scout
+scaffolded: /var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T//fm-lab.RIpTWX/data/demo-app/fmap-scout/brief.md (scout; replace {TASK} and {FIRSTMATE_SPEC})
+rc=0
+$ FM_HOME=$LAB bin/fm-brief.sh fmap-plain plain-cli --mode direct-PR
+scaffolded: /var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T//fm-lab.RIpTWX/data/plain-cli/fmap-plain/brief.md (ship, mode=direct-PR; replace {TASK} and {FIRSTMATE_SPEC})
+rc=0
+$ FM_HOME=$LAB bin/fm-brief.sh fmap-explicit someother --mode local-only --project /var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T//fm-lab.RIpTWX/projects/demo-app
+scaffolded: /var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T//fm-lab.RIpTWX/data/someother/fmap-explicit/brief.md (ship, mode=local-only; replace {TASK} and {FIRSTMATE_SPEC})
+rc=0
+$ FM_HOME=$LAB bin/fm-brief.sh fmap-trav ../projects/demo-app --mode local-only
+scaffolded: /var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T//fm-lab.RIpTWX/data/demo-app/fmap-trav/brief.md (ship, mode=local-only; replace {TASK} and {FIRSTMATE_SPEC})
+rc=0
+$ FM_HOME=$LAB bin/fm-brief.sh fmap-nonexist ghost --mode local-only
+scaffolded: /var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T//fm-lab.RIpTWX/data/ghost/fmap-nonexist/brief.md (ship, mode=local-only; replace {TASK} and {FIRSTMATE_SPEC})
+rc=0

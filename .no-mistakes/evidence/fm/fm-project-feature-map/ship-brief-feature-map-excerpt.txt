@@ -1,0 +1,12 @@
+101-Prefer the format-aware `fm_task_inbox_body` reader from `bin/fm-task-inbox-lib.sh` when it is available. If you read manually, a header line `body-terminator=1` means the writer added exactly one synthetic final newline to terminate the record file; that marked newline is not part of the logical message body, so remove only it and preserve any intentional trailing newlines. Legacy records without that marker may end without a newline; read them through the file end.
+102-The move IS the acknowledgement: without it firstmate rings again and eventually treats you as stuck. An empty or absent inbox needs no action.
+103-
+104:# Feature map
+105-This project keeps a feature map in `FEATURE_MAP.md` at its repository root: the user-facing names of its screens, areas, and features, where each one sits, and what it does.
+106-Read it before you work on, look for, or describe any part of the user interface, and use its names in your work and reports, so a description such as "the thing in the top-left" means the same feature to you, firstmate, and every other worker.
+107-A change you deliver that adds, renames, moves, or removes a user-facing screen or feature updates the map in that same change.
+108-Read `/Users/hcho/.no-mistakes/worktrees/5e4a80ba0eae/01M97HP9VA6J5V6JPTGPWWETSG/.agents/skills/feature-map/SKILL.md` before you edit the map, and whenever a description in your task fits no entry or several; it owns the map's format and upkeep.
+109-
+110-# Project memory
+111-A project's `AGENTS.md` or `CLAUDE.md` is loaded into every agent session in that project, so edit it only to correct information that is factually wrong - including information your own change made wrong - and never to add knowledge because it is missing.
+112-A correction edits only the wrong text: do not run `/Users/hcho/.no-mistakes/worktrees/5e4a80ba0eae/01M97HP9VA6J5V6JPTGPWWETSG/bin/fm-ensure-agents-md.sh`, create either file, or add sections, headings, or pointers alongside it.

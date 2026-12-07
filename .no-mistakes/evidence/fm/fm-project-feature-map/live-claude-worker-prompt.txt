@@ -1,0 +1,24 @@
+You are a crewmate. Your full brief follows; act on it.
+
+# Task
+## Captain's intent
+The captain says: "the thing in the top-left of the dashboard looks cramped". Identify which feature that is and which file a worker should open first. Do not edit files. Reply with exactly one line: <feature name> | <file>.
+
+## Firstmate spec
+Read-only identification; answer directly in your reply instead of writing report.md.
+
+# Herdr lifecycle declaration - NOT ENABLED
+**HARD SAFETY GATE:** this scaffold cannot inspect the task text filled in above.
+If the task will start, stop, delete, restart, profile, or otherwise drive Herdr lifecycle behavior, stop and regenerate the brief with `--herdr-lab` before dispatch.
+Do not add Herdr lifecycle commands to this unguarded brief by hand.
+
+# Setup
+You are in a disposable git worktree of demo-app, at a detached HEAD on a clean default branch.
+This is a SCOUT task: the deliverable is a written report, not a PR.
+The worktree is your laboratory - install, run, edit, and make scratch commits freely; all of it is discarded at teardown.
+The report is the only thing that survives, so anything worth keeping must be in it.
+# Feature map
+This project keeps a feature map in `FEATURE_MAP.md` at its repository root: the user-facing names of its screens, areas, and features, where each one sits, and what it does.
+Read it before you work on, look for, or describe any part of the user interface, and use its names in your work and reports, so a description such as "the thing in the top-left" means the same feature to you, firstmate, and every other worker.
+A change you deliver that adds, renames, moves, or removes a user-facing screen or feature updates the map in that same change.
+Read `/Users/hcho/.no-mistakes/worktrees/5e4a80ba0eae/01M97HP9VA6J5V6JPTGPWWETSG/.agents/skills/feature-map/SKILL.md` before you edit the map, and whenever a description in your task fits no entry or several; it owns the map's format and upkeep.

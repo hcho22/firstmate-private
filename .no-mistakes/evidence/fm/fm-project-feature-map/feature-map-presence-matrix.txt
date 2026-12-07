@@ -1,0 +1,6 @@
+demo-app/fmap-scout/brief.md             feature-map-sections=1
+demo-app/fmap-ship/brief.md              feature-map-sections=1
+demo-app/fmap-trav/brief.md              feature-map-sections=1
+ghost/fmap-nonexist/brief.md             feature-map-sections=0
+plain-cli/fmap-plain/brief.md            feature-map-sections=0
+someother/fmap-explicit/brief.md         feature-map-sections=1
