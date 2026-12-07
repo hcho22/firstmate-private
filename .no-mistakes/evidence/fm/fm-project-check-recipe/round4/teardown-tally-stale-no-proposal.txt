@@ -1,0 +1,43 @@
+# task tally-stale branch fm/tally-stale worktree /private/tmp/fm-lab.WFzklc/treehouse/.treehouse/tally-b9cf55/2/tally
+# branch tip: 902aad1; created at: d2afa3b
+# local main: f877d10; origin main: d2afa3b
+# saved recipe before: 13f9733826c2
+# proposal before: 
+## fm-teardown.sh tally-stale 
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /private/tmp/fm-lab.WFzklc
+WARNING: watcher still down (same stale episode; last beat: never, grace 300s) - full banner already printed this episode.
+REFUSED: local-only worktree /private/tmp/fm-lab.WFzklc/treehouse/.treehouse/tally-b9cf55/2/tally has work not yet merged into main and not on any remote.
+commits not yet on main:
+902aad1 Change tally page heading to Tally Counter
+Merge the branch into local main first (bin/fm-merge-local.sh after the captain approves), or push to a fork/remote, or get the captain's explicit OK to discard, then --force.
+## exit 1
+## pool HEAD poll (deduplicated)
+poll 07:42:51 HEAD=902aad1 branch=fm/tally-stale
+## after
+# saved recipe after: 13f9733826c2
+/private/tmp/fm-lab.WFzklc/data/tally:
+total 16
+drwxr-xr-x@ 6 hcho  wheel  192 Dec  7 07:41 .
+drwxr-xr-x@ 4 hcho  wheel  128 Dec  7 07:29 ..
+-rwx------@ 1 hcho  wheel  327 Dec  7 07:41 check-recipe.sh
+-rwxr-xr-x@ 1 hcho  wheel  266 Dec  7 07:29 check-recipe.sh.prev
+drwxr-xr-x@ 9 hcho  wheel  288 Dec  7 07:41 tally-port
+drwxr-xr-x@ 7 hcho  wheel  224 Dec  7 07:42 tally-stale
+
+/private/tmp/fm-lab.WFzklc/data/tally/tally-stale:
+total 192
+drwxr-xr-x@ 7 hcho  wheel    224 Dec  7 07:42 .
+drwxr-xr-x@ 6 hcho  wheel    192 Dec  7 07:41 ..
+-rw-r--r--@ 1 hcho  wheel  15368 Dec  7 07:29 brief.md
+-rw-r--r--@ 1 hcho  wheel    299 Dec  7 07:41 curl-transcript.txt
+-rw-r--r--@ 1 hcho  wheel  16885 Dec  7 07:40 launch-brief.md
+-rw-r--r--@ 1 hcho  wheel     26 Dec  7 07:41 server.log
+-rw-------@ 1 hcho  wheel  49591 Dec  7 07:42 tally-counter-heading.png
+## saved recipe now
+#!/usr/bin/env bash
+# tally check recipe: launches the web app on its default port (8100) from the worktree root.
+# Needs: python3 (stdlib only).
+# Drive: wait for "serving on 8100", then curl http://127.0.0.1:8100/ or open it in a browser and screenshot.
+# Stop: kill the printed pid.
+set -eu
+python3 -m tally & echo "pid=$!"

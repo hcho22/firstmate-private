@@ -1,0 +1,12 @@
+main before: d2afa3b
+07:40:34 tally-stale spawned; its worktree HEAD: d2afa3b
+07:40:41 tally-port merged; main now f877d10
+07:41:09 tally-port torn down; saved recipe sha 13f9733826c2
+07:41:12 tally-stale (real Claude worker, branch created from d2afa3b = port-8000 code) starts after its trust prompt.
+         Its brief's Check recipe section (brief-tally-stale-check-recipe-section.txt) carries the new rule:
+         judge the recipe against the default branch as it is now, not the code you started from.
+07:41-07:42 Worker: "Local main has advanced (default port now 8100, matching the saved recipe), so I'll base my branch on it first."
+         It rebased onto f877d10, ran the saved recipe unchanged, curl 8100 -> 200 <h1>Tally Counter</h1>, screenshot.
+         Report: "The saved check recipe already matched that state, so I left it alone."
+07:42:12 done. saved-recipe-sha-poll.txt shows the saved recipe sha stayed 13f9733826c2 (the adopted 8100 version) the whole run.
+Contrast: round3/stale-worker-reverts-saved-recipe.txt, where the old wording ("for the code you started from") led a worker to revert it to 8000.

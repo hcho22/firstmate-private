@@ -1,0 +1,49 @@
+# task tally-pushed branch fm/tally-pushed worktree /private/tmp/fm-lab.EmG9OH/treehouse/.treehouse/tally-48cbdc/3/tally
+# branch tip: 8fa99cd; created at: 16abf83
+# local main: 8826f5e; origin main: 8826f5e
+# saved recipe before: f7f44c7d5d0b
+# proposal before: 5c3342e3c5bf
+## fm-teardown.sh tally-pushed 
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /private/tmp/fm-lab.EmG9OH
+WARNING: watcher still down (same stale episode; last beat: never, grace 300s) - full banner already printed this episode.
+teardown: reaping leaked worktree process(es) for tally-pushed: 41769 44381 48389 48390 48582
+teardown: force-killing leaked worktree process(es) for tally-pushed: 41769
+A new version of treehouse is available: v3.1.0 → v3.1.8
+Run "treehouse update" to update
+
+🌳 Worktree returned to pool.
+tally: skipped: local-only project
+teardown tally-pushed complete (window primary:fm-tally-pushed, worktree /private/tmp/fm-lab.EmG9OH/treehouse/.treehouse/tally-48cbdc/3/tally)
+Backlog: tally-pushed just finished (this home keeps no markdown backlog at /private/tmp/fm-lab.EmG9OH/data/backlog.md). Update /private/tmp/fm-lab.EmG9OH/data/backlog.md - move tally-pushed to Done, keep Done to the 10 most recent, then re-scan Queued and dispatch only work whose blockers are gone and date is due.
+## exit 0
+## pool HEAD poll (deduplicated)
+poll 07:20:23 HEAD=8fa99cd branch=fm/tally-pushed
+poll 07:20:41 HEAD=8fa99cd branch=
+poll 07:20:42 HEAD=8826f5e branch=
+## after
+# saved recipe after: f7f44c7d5d0b
+/private/tmp/fm-lab.EmG9OH/data/tally:
+total 16
+drwxr-xr-x@ 7 hcho  wheel  224 Dec  7 07:18 .
+drwxr-xr-x@ 4 hcho  wheel  128 Dec  7 07:11 ..
+-rwx------@ 1 hcho  wheel  279 Dec  7 07:18 check-recipe.sh
+-rwxr-xr-x@ 1 hcho  wheel  266 Dec  7 07:11 check-recipe.sh.prev
+drwxr-xr-x@ 5 hcho  wheel  160 Dec  7 07:18 tally-idle
+drwxr-xr-x@ 9 hcho  wheel  288 Dec  7 07:17 tally-port
+drwxr-xr-x@ 6 hcho  wheel  192 Dec  7 07:18 tally-pushed
+
+/private/tmp/fm-lab.EmG9OH/data/tally/tally-pushed:
+total 176
+drwxr-xr-x@ 6 hcho  wheel    192 Dec  7 07:18 .
+drwxr-xr-x@ 7 hcho  wheel    224 Dec  7 07:18 ..
+-rw-r--r--@ 1 hcho  wheel  15443 Dec  7 07:14 brief.md
+-rwxr-xr-x@ 1 hcho  wheel    420 Dec  7 07:18 check-recipe.sh
+-rw-r--r--@ 1 hcho  wheel  16961 Dec  7 07:14 launch-brief.md
+-rw-------@ 1 hcho  wheel  46813 Dec  7 07:18 tally-port-9000.png
+## saved recipe now
+#!/usr/bin/env bash
+# tally check recipe: launches the web app on its default port 8000 from the worktree root.
+# Needs: python3 (stdlib only). Drive: open http://127.0.0.1:8000/ (or curl it) and screenshot.
+# Stop: kill the printed pid.
+set -eu
+python3 -m tally & echo "pid=$!"

@@ -1,0 +1,5 @@
+ok - fm-check-recipe.sh: --help prints the contract and bad commands are usage errors
+ok - fm-check-recipe.sh: brief-section names the recipe, its state, and the proposal path
+ok - fm-check-recipe.sh: brief-section prints nothing for a task with no project
+ok - fm-check-recipe.sh: adopt installs a proposal once, keeps the replaced recipe, and is idempotent
+ok - fm-check-recipe.sh: adopt refuses proposals it cannot place safely

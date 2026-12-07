@@ -1,0 +1,59 @@
+# zero-commit ship tally-idle3: branch fm/tally-idle3 created at 92d3c4b with no commits; another task then landed 6c3e048 on local main
+# poll of pool worktree (epoch HEAD branch saved-recipe-sha8) during fm-teardown.sh tally-idle3:
+1796655790.19 92d3c4b2c7405a500b710073e540b0aaa217db90 fm/tally-idle3 79d8a230
+1796655831.07 92d3c4b2c7405a500b710073e540b0aaa217db90  79d8a230
+1796655832.90 6c3e048078bfb3ab950dba02d729a3308548a469  79d8a230
+1796655840.14 6c3e048078bfb3ab950dba02d729a3308548a469  f06b8eeb
+
+# fm-teardown.sh xtrace excerpt (+SECONDS:LINENO)
++13:4264: '[' -z '' ']'
++13:4264: '[' -d /private/tmp/fm-lab.T8mObA/treehouse/.treehouse/tally-d384de/1/tally ']'
+++13:4265: git -C /private/tmp/fm-lab.T8mObA/treehouse/.treehouse/tally-d384de/1/tally symbolic-ref --quiet --short HEAD
++13:4265: TEARDOWN_WORKTREE_BRANCH_FOR_SAFETY=fm/tally-idle3
++13:4267: reap_task_worktree_processes worktree /private/tmp/fm-lab.T8mObA/treehouse/.treehouse/tally-d384de/1/tally /tmp/fm-tally-idle3
++47:4284: validate_worktree_teardown_safety
++48:4285: '[' ship = ship ']'
++48:4285: teardown_has_check_recipe_proposal
++48:4285: work_reached_default
++48:1920: branch=fm/tally-idle3
+++48:1922: git -C /private/tmp/fm-lab.T8mObA/treehouse/.treehouse/tally-d384de/1/tally rev-parse --verify HEAD
++48:1922: head=6c3e048078bfb3ab950dba02d729a3308548a469
+++48:1923: git -C /private/tmp/fm-lab.T8mObA/treehouse/.treehouse/tally-d384de/1/tally reflog show --format=%H refs/heads/fm/tally-idle3 --
+++48:1923: tail -1
++48:1923: created=92d3c4b2c7405a500b710073e540b0aaa217db90
++48:1926: default=main
++48:1927: git -C /private/tmp/fm-lab.T8mObA/treehouse/.treehouse/tally-d384de/1/tally merge-base --is-ancestor HEAD refs/heads/main
++49:4286: TEARDOWN_WORK_REACHED_DEFAULT=1
++50:4374: FM_HOME=/private/tmp/fm-lab.T8mObA
++50:4374: FM_DATA_OVERRIDE=/private/tmp/fm-lab.T8mObA/data
++50:4374: /Users/hcho/.no-mistakes/worktrees/5e4a80ba0eae/01M98CRZ6NVPWKJTKW1GJXD5GM/bin/fm-check-recipe.sh adopt tally-idle3
+
+# result
+/private/tmp/fm-lab.T8mObA/data/tally:
+total 16
+drwxr-xr-x@ 8 hcho  wheel  256 Dec  7 07:04 .
+drwxr-xr-x@ 4 hcho  wheel  128 Dec  7 06:46 ..
+-rwx------@ 1 hcho  wheel  304 Dec  7 07:04 check-recipe.sh
+-rwx------@ 1 hcho  wheel  266 Dec  7 06:55 check-recipe.sh.prev
+drwxr-xr-x@ 6 hcho  wheel  192 Dec  7 06:55 tally-idle
+drwxr-xr-x@ 5 hcho  wheel  160 Dec  7 06:59 tally-idle2
+drwxr-xr-x@ 5 hcho  wheel  160 Dec  7 07:04 tally-idle3
+drwxr-xr-x@ 7 hcho  wheel  224 Dec  7 06:54 tally-port
+
+/private/tmp/fm-lab.T8mObA/data/tally/tally-idle3:
+total 80
+drwxr-xr-x@ 5 hcho  wheel    160 Dec  7 07:04 .
+drwxr-xr-x@ 8 hcho  wheel    256 Dec  7 07:04 ..
+-rw-r--r--@ 1 hcho  wheel  15324 Dec  7 07:01 brief.md
+-rwx--x--x@ 1 hcho  wheel    304 Dec  7 07:02 check-recipe.sh.adopted
+-rw-r--r--@ 1 hcho  wheel  16841 Dec  7 07:01 launch-brief.md
+f06b8eeb18ac5dc67a1a754eb6ac728866e4f756  /private/tmp/fm-lab.T8mObA/data/tally/check-recipe.sh
+f06b8eeb18ac5dc67a1a754eb6ac728866e4f756  /private/tmp/fm-lab.T8mObA/data/tally/tally-idle3/check-recipe.sh.adopted
+# pool worktree HEAD reflog (detached HEAD moved to main tip with no reflog entry)
+92d3c4b HEAD@{2026-12-07 07:03:50 -0800}: checkout: moving from fm/tally-idle3 to HEAD
+92d3c4b HEAD@{2026-12-07 07:02:36 -0800}: checkout: moving from 92d3c4b2c7405a500b710073e540b0aaa217db90 to fm/tally-idle3
+92d3c4b HEAD@{2026-12-07 07:00:21 -0800}: checkout: moving from fm/tally-idle2 to HEAD
+HEAD detached from 92d3c4b
+6c3e048 Another task's landed change
+92d3c4b Change default port from 8000 to 8100
+8566c45 init

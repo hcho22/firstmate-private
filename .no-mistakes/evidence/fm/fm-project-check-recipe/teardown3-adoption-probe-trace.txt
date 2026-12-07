@@ -1,0 +1,31 @@
++2543: out='error: repo not initialized (run '\''no-mistakes init'\'' first)
+help[1]: Run `no-mistakes init` to set up the gate in this repository'
++2544: task_status_is_own_parked_run /private/tmp/fm-lab.X5X0FB/treehouse/.treehouse/tally-f67471/1/tally 'error: repo not initialized (run '\''no-mistakes init'\'' first)
+help[1]: Run `no-mistakes init` to set up the gate in this repository'
++2494: local wt=/private/tmp/fm-lab.X5X0FB/treehouse/.treehouse/tally-f67471/1/tally 'out=error: repo not initialized (run '\''no-mistakes init'\'' first)
+help[1]: Run `no-mistakes init` to set up the gate in this repository' branch run_id run_branch run_head status outcome ledger
++2495: TASK_RUN_ID=
+++2496: git -C /private/tmp/fm-lab.X5X0FB/treehouse/.treehouse/tally-f67471/1/tally symbolic-ref --quiet --short HEAD
++2496: branch=fm/tally-port
++2497: '[' -n fm/tally-port ']'
++2498: '[' -n 'error: repo not initialized (run '\''no-mistakes init'\'' first)
++4279: '[' ship = ship ']'
++4279: teardown_has_check_recipe_proposal
++1907: local task_dir
+++1908: fm_task_data_dir /private/tmp/fm-lab.X5X0FB/data tally-port
++1908: task_dir=/private/tmp/fm-lab.X5X0FB/data/tally/tally-port
++1909: '[' -e /private/tmp/fm-lab.X5X0FB/data/tally/tally-port/check-recipe.sh ']'
++4279: work_reached_default
++1919: local default branch head created
++1920: branch=
++1921: '[' -n '' ']'
+++1921: git -C /private/tmp/fm-lab.X5X0FB/treehouse/.treehouse/tally-f67471/1/tally rev-parse --abbrev-ref HEAD
++1921: branch=HEAD
+++1922: git -C /private/tmp/fm-lab.X5X0FB/treehouse/.treehouse/tally-f67471/1/tally rev-parse --verify HEAD
++1922: head=b29d5d3875b21cc6a359ae4c2be1e168fe703879
+++1923: git -C /private/tmp/fm-lab.X5X0FB/treehouse/.treehouse/tally-f67471/1/tally reflog show --format=%H refs/heads/HEAD --
+++1923: tail -1
++1923: created=
++1924: '[' -n '' ']'
++1924: return 1
++4284: '[' 1 = 1 ']'

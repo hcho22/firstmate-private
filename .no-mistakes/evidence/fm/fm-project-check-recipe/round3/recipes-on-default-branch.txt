@@ -1,0 +1,13 @@
+## default branch tip: 8826f5e Change default port from 8000 to 8100
+## recipe: /private/tmp/fm-lab.EmG9OH/data/tally/tally-port/check-recipe.sh.adopted
+# tally check recipe: launches the web app on its default port 8100 from the worktree root.
+pid=83095
+## curl the port the recipe names (8100):
+<html><body><h1>Tally</h1><p>count: 7</p></body></html>
+## recipe: /private/tmp/fm-lab.EmG9OH/data/tally/check-recipe.sh
+# tally check recipe: launches the web app on its default port 8000 from the worktree root.
+pid=84983
+## curl the port the recipe names (8000):
+curl: (7) Failed to connect to 127.0.0.1 port 8000 after 0 ms: Could not connect to server
+
+run:kill:4: kill 84983 failed: no such process

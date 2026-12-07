@@ -1,0 +1,50 @@
+
+
+  Read 1 file, ran 1 shell command · 1 failed
+
+⏺ Wording-only change, low risk. Committing, then checking it end to end with the saved recipe.
+
+⏺ Bash(W=/private/tmp/fm-lab.WFzklc/treehouse/.treehouse/tally-b9cf55/2/tally; P=/private/tmp/fm-lab.WFzklc/data/tally/tally-stale; git -C $W commit -qam "Change tally…)
+  ⎿  902aad1 Change tally page heading to Tally Counter
+     pid=90927
+     serving on 8100
+     … +10 lines
+  ⎿  2 files changed (binary, mode only or too large to show)
+     tally/__pycache__/__init__.cpython-37.pyc
+     tally/__pycache__/__main__.cpython-37.pyc
+
+  Ran 1 shell command
+
+⏺ Default mode launches an isolated headless browser, which suits the proof rule.
+
+  Read 1 file, ran 1 shell command
+
+⏺ Proof is good. Final checks, then the report.
+
+  Ran 1 shell command
+
+⏺ The app run left a tally/__pycache__/ in the worktree. I'll remove it and check that the proof checker accepts a text file.
+
+⏺ Bash(W=/private/tmp/fm-lab.WFzklc/treehouse/.treehouse/tally-b9cf55/2/tally; rm -rf $W/tally/__pycache__; git -C $W status --short; echo clean-check-done; F=/Users/h…)
+  ⎿  clean-check-done
+     usage: fm-proof.sh <task-id>
+  ⎿  2 files changed (binary, mode only or too large to show)
+     tally/__pycache__/__init__.cpython-37.pyc
+     tally/__pycache__/__main__.cpython-37.pyc
+
+  Ran 1 shell command
+
+⏺ The proof checker only accepts media files, so listing the .txt would fail it. I'll append a corrected proof line with just the screenshot, then re-append the ready report as the rules require.
+
+  Appending corrected proof and done, running proof check
+  ⎿  $ S='/private/tmp/fm-lab.WFzklc/state/tally-stale.status'; P=/private/tmp/fm-lab.WFzklc/data/tally/tally-stale
+     led(){ [ ! -e '/private/tmp/fm-lab.WFzklc/config/fleet-ledger' ] || '/Users/hcho/.no-mistakes/worktrees/5e4a80ba0eae/01M98CRZ6NVPWKJTKW1GJXD5GM/bin/fm-fleet-ledger.sh' appended '/private/t…
+
+✢ Tomfoolering… (1m 3s · ↓ 4.7k tokens)
+  ⎿  Tip: Use /btw to ask a side question without interrupting Claude
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Opus 5.5 | Ctx 93% | 5h 41% / 7d 25%
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt

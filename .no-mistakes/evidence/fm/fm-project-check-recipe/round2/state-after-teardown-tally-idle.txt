@@ -1,0 +1,25 @@
+== after teardown tally-idle (zero-commit ship with a proposal; teardown rc=0)
+/private/tmp/fm-lab.T8mObA/data/tally:
+total 16
+drwxr-xr-x@ 6 hcho  wheel  192 Dec  7 06:55 .
+drwxr-xr-x@ 4 hcho  wheel  128 Dec  7 06:46 ..
+-rwx------@ 1 hcho  wheel  266 Dec  7 06:55 check-recipe.sh
+-rwx------@ 1 hcho  wheel  266 Dec  7 06:54 check-recipe.sh.prev
+drwxr-xr-x@ 6 hcho  wheel  192 Dec  7 06:55 tally-idle
+drwxr-xr-x@ 7 hcho  wheel  224 Dec  7 06:54 tally-port
+
+/private/tmp/fm-lab.T8mObA/data/tally/tally-idle:
+total 88
+drwxr-xr-x@ 6 hcho  wheel    192 Dec  7 06:55 .
+drwxr-xr-x@ 6 hcho  wheel    192 Dec  7 06:55 ..
+-rw-r--r--@ 1 hcho  wheel  15282 Dec  7 06:46 brief.md
+-rwxr-xr-x@ 1 hcho  wheel    266 Dec  7 06:50 check-recipe.sh.adopted
+-rw-r--r--@ 1 hcho  wheel  16798 Dec  7 06:48 launch-brief.md
+-rw-r--r--@ 1 hcho  wheel     46 Dec  7 06:52 recipe-run.log
+== shasums (saved recipe must still equal tally-port's adopted proposal, not tally-idle's)
+79d8a2305dfb658452035879b247535580937643  /private/tmp/fm-lab.T8mObA/data/tally/check-recipe.sh
+cf6c29ae18c5652847092e09506fd2974d769e27  /Users/hcho/.no-mistakes/evidence/01M98CRZ6NVPWKJTKW1GJXD5GM/round2/tally-port-proposed-recipe.sh
+== idle pool worktree HEAD reflog
+8566c45 HEAD@{2026-12-07 06:55:46 -0800}: checkout: moving from fm/tally-idle to HEAD
+8566c45 HEAD@{2026-12-07 06:50:04 -0800}: checkout: moving from 8566c457d0a80ce0926e9f1dfa676c0a9a95ae3f to fm/tally-idle
+8566c45 HEAD@{2026-12-07 06:48:42 -0800}: 

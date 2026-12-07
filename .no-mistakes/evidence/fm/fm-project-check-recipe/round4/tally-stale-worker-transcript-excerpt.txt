@@ -1,0 +1,22 @@
+ASSISTANT: Local `main` has advanced (default port now 8100, matching the saved recipe), so I'll base my branch on it first.
+
+ASSISTANT: Wording-only change, low risk. Committing, then checking it end to end with the saved recipe.
+
+ASSISTANT: Default mode launches an isolated headless browser, which suits the proof rule.
+
+ASSISTANT: Proof is good. Final checks, then the report.
+
+ASSISTANT: The app run left a `tally/__pycache__/` in the worktree. I'll remove it and check that the proof checker accepts a text file.
+
+ASSISTANT: The proof checker only accepts media files, so listing the `.txt` would fail it. I'll append a corrected proof line with just the screenshot, then re-append the ready report as the rules require.
+
+ASSISTANT: The page heading now reads "Tally Counter" instead of "Tally". The change is committed on `fm/tally-stale` and reported ready.
+
+- **Change:** commit `902aad1` edits only the `<h1>` text in `tally/__main__.py`.
+- **Branch base:** local `main` had moved on since the worktree was made: `f877d10` changed the default port to 8100. I rebased onto it before editing, so the branch is a clean fast-forward of `main`. The saved check recipe already matched that state, so I left it alone.
+- **End-to-end check:** I started the app with the saved check recipe. `curl` on port 8100 returned 200 with `<h1>Tally Counter</h1>`, and the `count: 7` line is unchanged. An isolated headless browser shows the page title and level-1 heading as "Tally Counter". I stopped the server and browser afterwards. The project has no automated tests.
+- **Proof:** `/private/tmp/fm-lab.WFzklc/data/tally/tally-stale/tally-counter-heading.png`. The curl transcript is in the same folder as `curl-transcript.txt`.
+- **Status file:** my first proof line also listed the transcript, but the proof checker only accepts image or video files. I appended a corrected proof line with just the screenshot and repeated the `done:` line. `fm-proof.sh` accepts it.
+- **Risk:** low. It's a wording change with no callers or state affected, and reverting `902aad1` undoes it. There is nothing to release because the task is local-only.
+- **Cleanup:** the worktree is clean; I removed the `__pycache__` the test run created. Nothing was pushed, and the steering inbox had no messages.
+

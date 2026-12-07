@@ -1,0 +1,13 @@
+# Check recipe
+This project has a saved check recipe: `'/private/tmp/fm-lab.WFzklc/data/tally/check-recipe.sh'`.
+It is one executable file, run from your worktree root, that launches the app so a change can be checked end to end; its header says how to drive the app, capture evidence, and stop what it started.
+When you launch or check the app, use it instead of working those steps out again.
+If you have to work out how to launch or check the app, save the steps that worked as that file before you report done, so the next worker reuses them instead of rediscovering them.
+If the recipe is broken or incomplete for the project's current default branch, fix that file as part of this task.
+Judge that against the default branch as it is now, not the code you started from: when your branch is behind it, the saved recipe may already describe a change that landed after you started, so leave that file alone.
+If your own change alters how the app launches or is checked, leave that file alone and write the version your change needs to `'/private/tmp/fm-lab.WFzklc/data/tally/tally-stale/check-recipe.sh'` instead; it replaces the saved recipe when your change lands.
+Those two files are the only check recipe paths outside your worktree that you may write.
+`'/Users/hcho/.no-mistakes/worktrees/5e4a80ba0eae/01M98CRZ6NVPWKJTKW1GJXD5GM/bin/fm-check-recipe.sh' --help` describes the recipe format in full.
+
+# Project memory
+A project's `AGENTS.md` or `CLAUDE.md` is loaded into every agent session in that project, so edit it only to correct information that is factually wrong - including information your own change made wrong - and never to add knowledge because it is missing.

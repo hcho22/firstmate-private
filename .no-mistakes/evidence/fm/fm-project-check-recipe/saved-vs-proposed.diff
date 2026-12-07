@@ -1,0 +1,42 @@
+4c4
+< # What it launches: `python3 -m tally.server --db <db>` on 127.0.0.1:$TALLY_PORT,
+---
+> # What it launches: `python3 -m tally --port <port> --db <db>` on 127.0.0.1,
+5a6
+> # The port comes only from --port (default 8000 in the app); TALLY_PORT is no longer read by the app.
+8,9c9,10
+< # Usage: check-recipe.sh <evidence-dir>
+< #   Env: TALLY_PORT (default 8765), TALLY_DB (default fixtures/db.json, synthetic data).
+---
+> # Usage: check-recipe.sh <evidence-dir> [port] [db]
+> #   port defaults to 8765, db defaults to fixtures/db.json (synthetic data).
+14,18c15,20
+< # Drive / capture: open http://127.0.0.1:$TALLY_PORT/ and /healthz in an isolated
+< #   browser for screenshots, e.g. with a named session so you never touch a real profile:
+< #     CHROME_DEVTOOLS_AXI_SESSION=tally-check chrome-devtools-axi open http://127.0.0.1:8765/healthz
+< #     CHROME_DEVTOOLS_AXI_SESSION=tally-check chrome-devtools-axi screenshot <evidence-dir>/healthz.png
+< #   Unit tests: python3 -B -m unittest -v tests.test_server   (if tests/ exists)
+---
+> # Drive / capture: open http://127.0.0.1:<port>/ in an isolated browser for screenshots,
+> #   using a named session so you never touch a real profile:
+> #     CHROME_DEVTOOLS_AXI_SESSION=tally-check chrome-devtools-axi open http://127.0.0.1:8765/
+> #     CHROME_DEVTOOLS_AXI_SESSION=tally-check chrome-devtools-axi screenshot <evidence-dir>/root.png
+> #   Unit tests (tests/ has no __init__.py, so name modules explicitly):
+> #     python3 -B -m unittest -v tests.test_server tests.test_cli
+28c30,32
+< evidence=${1:?usage: check-recipe.sh <evidence-dir>}
+---
+> evidence=${1:?usage: check-recipe.sh <evidence-dir> [port] [db]}
+> port=${2:-8765}
+> db=${3:-fixtures/db.json}
+30,31d33
+< port=${TALLY_PORT:-8765}
+< db=${TALLY_DB:-fixtures/db.json}
+33c35
+< TALLY_PORT=$port python3 -B -u -m tally.server --db "$db" >"$evidence/server.log" 2>&1 &
+---
+> python3 -B -u -m tally --port "$port" --db "$db" >"$evidence/server.log" 2>&1 &
+38c40
+<   if curl -fsS -o /dev/null "http://127.0.0.1:$port/healthz" 2>/dev/null || curl -fsS -o /dev/null "http://127.0.0.1:$port/" 2>/dev/null; then
+---
+>   if curl -fsS -o /dev/null "http://127.0.0.1:$port/" 2>/dev/null; then

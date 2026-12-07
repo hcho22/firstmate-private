@@ -1,0 +1,10 @@
+$ git rev-parse HEAD
+902aad1fe4a28a3132be83556e1cfc51137ecc01
+$ curl -sS -i http://127.0.0.1:8100/
+HTTP/1.0 200 OK
+Server: BaseHTTP/0.6 Python/3.7.9
+Date: Mon, 07 Dec 2026 15:41:55 GMT
+Content-Type: text/html
+Content-Length: 63
+
+<html><body><h1>Tally Counter</h1><p>count: 7</p></body></html>

@@ -1,0 +1,10 @@
+2,3c2,3
+< # tally check recipe: launches the web app on port 8000 from the worktree root.
+< # Needs: python3 (stdlib only). Drive: open http://127.0.0.1:8000/ and screenshot.
+---
+> # tally check recipe: launches the web app on its default port 8100 from the worktree root.
+> # Needs: python3 (stdlib only). Drive: open http://127.0.0.1:8100/ (or curl it) and screenshot.
+6c6
+< python3 -m tally --port 8000 & echo "pid=$!"
+---
+> python3 -m tally & echo "pid=$!"

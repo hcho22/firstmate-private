@@ -1,0 +1,2 @@
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /private/tmp/fm-lab.WFzklc
+spawned tally-port harness=claude kind=ship mode=local-only yolo=on window=primary:fm-tally-port worktree=/private/tmp/fm-lab.WFzklc/treehouse/.treehouse/tally-b9cf55/1/tally

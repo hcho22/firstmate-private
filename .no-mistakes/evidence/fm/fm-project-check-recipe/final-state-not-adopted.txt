@@ -1,0 +1,59 @@
+== project data folder after all three teardowns ==
+/private/tmp/fm-lab.X5X0FB/data/tally:
+total 8
+drwxr-xr-x@  6 hcho  wheel   192 Dec  7 06:24 .
+drwxr-xr-x@  4 hcho  wheel   128 Dec  7 06:15 ..
+-rwxr-xr-x@  1 hcho  wheel  2838 Dec  7 06:27 check-recipe.sh
+drwxr-xr-x@  6 hcho  wheel   192 Dec  7 06:19 tally-health
+drwxr-xr-x@  7 hcho  wheel   224 Dec  7 06:22 tally-launch
+drwxr-xr-x@ 10 hcho  wheel   320 Dec  7 06:31 tally-port
+
+/private/tmp/fm-lab.X5X0FB/data/tally/tally-launch:
+total 176
+drwxr-xr-x@ 7 hcho  wheel    224 Dec  7 06:22 .
+drwxr-xr-x@ 6 hcho  wheel    192 Dec  7 06:24 ..
+-rw-r--r--@ 1 hcho  wheel  15294 Dec  7 06:20 brief.md
+-rwxr-xr-x@ 1 hcho  wheel   2373 Dec  7 06:21 check-recipe.sh
+drwxr-xr-x@ 7 hcho  wheel    224 Dec  7 06:23 evidence
+-rw-r--r--@ 1 hcho  wheel  16812 Dec  7 06:20 launch-brief.md
+-rw-------@ 1 hcho  wheel  45773 Dec  7 06:22 tally-root-port-8765.png
+
+/private/tmp/fm-lab.X5X0FB/data/tally/tally-port:
+total 416
+drwxr-xr-x@ 10 hcho  wheel    320 Dec  7 06:31 .
+drwxr-xr-x@  6 hcho  wheel    192 Dec  7 06:24 ..
+-rw-r--r--@  1 hcho  wheel  15191 Dec  7 06:24 brief.md
+-rwxr-xr-x@  1 hcho  wheel   2981 Dec  7 06:27 check-recipe.sh
+drwxr-xr-x@  6 hcho  wheel    192 Dec  7 06:31 evidence
+-rw-------@  1 hcho  wheel  44023 Dec  7 06:31 healthz-8100.png
+-rw-r--r--@  1 hcho  wheel  16707 Dec  7 06:24 launch-brief.md
+-rw-------@  1 hcho  wheel  71698 Dec  7 06:32 proof-default-port-8100.png
+-rw-r--r--@  1 hcho  wheel   1224 Dec  7 06:31 proof.html
+-rw-------@  1 hcho  wheel  45773 Dec  7 06:31 root-8100.png
+
+== shasums ==
+2d50ad123fe13ca22e1698fa16e0ea4dd9c6a3cf  /private/tmp/fm-lab.X5X0FB/data/tally/check-recipe.sh
+7a84c4e1f75ba03f9ae9d731dfa52128e351a00e  /private/tmp/fm-lab.X5X0FB/data/tally/tally-launch/check-recipe.sh
+08fa8accf5d9c6681b22ebbf9dd0564e47e4d1a2  /private/tmp/fm-lab.X5X0FB/data/tally/tally-port/check-recipe.sh
+
+== local main ==
+b29d5d3 Change tally's default port from 8000 to 8100
+a33c40f Launch tally with python3 -m tally --port <n> --db <path>
+4eb1f69 Add GET /healthz endpoint returning 200 ok
+193a4ed init
+
+== pool worktree HEAD reflog (detach happens during teardown) ==
+HEAD@{2026-12-07T06:33:18-08:00} checkout: moving from fm/tally-port to HEAD
+HEAD@{2026-12-07T06:32:30-08:00} commit: Change tally's default port from 8000 to 8100
+HEAD@{2026-12-07T06:25:18-08:00} checkout: moving from a33c40f8803eea00194639ad28bd29f93e542167 to fm/tally-port
+HEAD@{2026-12-07T06:23:57-08:00} checkout: moving from fm/tally-launch to HEAD
+HEAD@{2026-12-07T06:23:04-08:00} commit: Launch tally with python3 -m tally --port <n> --db <path>
+HEAD@{2026-12-07T06:21:17-08:00} checkout: moving from 4eb1f699e7374135dea5c8228af3b37506c6b753 to fm/tally-launch
+HEAD@{2026-12-07T06:20:35-08:00} checkout: moving from fm/tally-health to HEAD
+HEAD@{2026-12-07T06:19:34-08:00} commit: Add GET /healthz endpoint returning 200 ok
+HEAD@{2026-12-07T06:16:35-08:00} checkout: moving from 193a4ed127f2884e993e413c15a2827d4ffa590d to fm/tally-health
+HEAD@{2026-12-07T06:15:49-08:00} 
+
+== teardown3 file times ==
+/private/tmp/fm-lab.X5X0FB/merge3.log modified Dec  7 06:32:58 2026
+/private/tmp/fm-lab.X5X0FB/teardown3.trace modified Dec  7 06:33:33 2026

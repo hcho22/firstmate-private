@@ -1,0 +1,10 @@
+# Check recipe
+This project has a saved check recipe: `'/private/tmp/fm-lab.T8mObA/data/tally/check-recipe.sh'`.
+It is one executable file, run from your worktree root, that launches the app so a change can be checked end to end; its header says how to drive the app, capture evidence, and stop what it started.
+When you launch or check the app, use it instead of working those steps out again.
+If you have to work out how to launch or check the app, save the steps that worked as that file before you report done, so the next worker reuses them instead of rediscovering them.
+If the recipe is broken or incomplete for the code you started from, fix that file as part of this task.
+If your own change alters how the app launches or is checked, leave that file alone and write the version your change needs to `'/private/tmp/fm-lab.T8mObA/data/tally/tally-port/check-recipe.sh'` instead; it replaces the saved recipe when your change lands.
+Those two files are the only check recipe paths outside your worktree that you may write.
+`'/Users/hcho/.no-mistakes/worktrees/5e4a80ba0eae/01M98CRZ6NVPWKJTKW1GJXD5GM/bin/fm-check-recipe.sh' --help` describes the recipe format in full.
+

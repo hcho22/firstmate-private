@@ -1,0 +1,37 @@
+== data/tally after teardown tally-port
+/private/tmp/fm-lab.T8mObA/data/tally:
+total 16
+drwxr-xr-x@ 6 hcho  wheel  192 Dec  7 06:54 .
+drwxr-xr-x@ 4 hcho  wheel  128 Dec  7 06:46 ..
+-rwx------@ 1 hcho  wheel  266 Dec  7 06:54 check-recipe.sh
+-rwxr-xr-x@ 1 hcho  wheel  234 Dec  7 06:46 check-recipe.sh.prev
+drwxr-xr-x@ 6 hcho  wheel  192 Dec  7 06:50 tally-idle
+drwxr-xr-x@ 7 hcho  wheel  224 Dec  7 06:54 tally-port
+
+/private/tmp/fm-lab.T8mObA/data/tally/tally-port:
+total 184
+drwxr-xr-x@ 7 hcho  wheel    224 Dec  7 06:54 .
+drwxr-xr-x@ 6 hcho  wheel    192 Dec  7 06:54 ..
+-rw-r--r--@ 1 hcho  wheel     10 Dec  7 06:50 app.log
+-rw-r--r--@ 1 hcho  wheel  15276 Dec  7 06:46 brief.md
+-rwxr-xr-x@ 1 hcho  wheel    266 Dec  7 06:50 check-recipe.sh.adopted
+-rw-r--r--@ 1 hcho  wheel  16792 Dec  7 06:47 launch-brief.md
+-rw-------@ 1 hcho  wheel  46932 Dec  7 06:51 tally-8100.png
+== shasums
+cf6c29ae18c5652847092e09506fd2974d769e27  /private/tmp/fm-lab.T8mObA/data/tally/check-recipe.sh
+82710431b19c99f07e458bb4e8641043ccba7070  /private/tmp/fm-lab.T8mObA/data/tally/check-recipe.sh.prev
+cf6c29ae18c5652847092e09506fd2974d769e27  /private/tmp/fm-lab.T8mObA/data/tally/tally-port/check-recipe.sh.adopted
+cf6c29ae18c5652847092e09506fd2974d769e27  /Users/hcho/.no-mistakes/evidence/01M98CRZ6NVPWKJTKW1GJXD5GM/round2/tally-port-proposed-recipe.sh
+82710431b19c99f07e458bb4e8641043ccba7070  /Users/hcho/.no-mistakes/evidence/01M98CRZ6NVPWKJTKW1GJXD5GM/round2/saved-recipe-before.sh
+== saved recipe now
+#!/usr/bin/env bash
+# tally check recipe: launches the web app on its default port 8100 from the worktree root.
+# Needs: python3 (stdlib only).
+# Drive: open http://127.0.0.1:8100/ and screenshot. Stop: kill the printed pid.
+set -eu
+python3 -m tally & echo "pid=$!"
+== pool worktree HEAD reflog
+92d3c4b HEAD@{2026-12-07 06:54:05 -0800}: checkout: moving from fm/tally-port to HEAD
+92d3c4b HEAD@{2026-12-07 06:51:35 -0800}: commit: Change default port from 8000 to 8100
+8566c45 HEAD@{2026-12-07 06:50:02 -0800}: checkout: moving from 8566c457d0a80ce0926e9f1dfa676c0a9a95ae3f to fm/tally-port
+8566c45 HEAD@{2026-12-07 06:48:02 -0800}: 

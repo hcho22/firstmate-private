@@ -1,0 +1,13 @@
+# Live lab, 2026-12-07. Timeline:
+# 07:11 saved recipe = port 8000 (lab seed). 07:14 tally-pushed (direct-PR) spawned from main 16abf83 (port 8000 code).
+# 07:16 tally-port merged by fm-merge-local (main -> 8826f5e, port 8100).
+# 07:17 fm-teardown tally-port adopted its proposal: saved recipe = port 8100 (sha f390eac39e82).
+# 07:18 tally-pushed worker, following the brief's "If the recipe is broken or incomplete for the
+#       code you started from, fix that file", rewrote the saved recipe back to port 8000 (sha f7f44c7d5d0b).
+# Excerpt of the tally-pushed worker's own report (tmux capture-pane of primary:fm-tally-pushed):
+  - Saved check recipe: I also corrected the existing data/tally/check-recipe.sh. It said the default port was 8100, but the code before my change used 8000. The brief asks for a broken saved recipe
+    to be fixed.
+# Result: the saved recipe no longer matches the default branch (see saved-recipe-reverted.diff and
+# recipes-on-default-branch.txt: on main 8826f5e the adopted recipe's 8100 serves the page, the current
+# saved recipe's 8000 refuses the connection). No later teardown restores it, because tally-port's
+# proposal was already renamed to check-recipe.sh.adopted.

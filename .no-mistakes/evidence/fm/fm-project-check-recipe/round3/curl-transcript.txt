@@ -1,0 +1,18 @@
+$ date -u
+Mon Dec  7 15:14:23 UTC 2026
+$ git rev-parse HEAD (worktree, uncommitted diff applied)
+16abf8396659d3e0e2198d18169a9a11c0002365
+$ cat server.log
+pid=37150
+serving on 8100
+$ curl -sS -i http://127.0.0.1:8100/
+HTTP/1.0 200 OK
+Server: BaseHTTP/0.6 Python/3.7.9
+Date: Mon, 07 Dec 2026 15:14:23 GMT
+Content-Type: text/html
+Content-Length: 55
+
+<html><body><h1>Tally</h1><p>count: 7</p></body></html>
+$ curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/
+curl: (7) Failed to connect to 127.0.0.1 port 8000 after 0 ms: Couldn't connect to server
+000

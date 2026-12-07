@@ -1,0 +1,10 @@
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /private/tmp/fm-lab.X5X0FB
+WARNING: watcher still down (same stale episode; last beat: never, grace 300s) - full banner already printed this episode.
+teardown: reaping leaked worktree process(es) for tally-health: 24367 24368 25322 73226 83437
+teardown: force-killing leaked worktree process(es) for tally-health: 73226
+A new version of treehouse is available: v3.1.0 → v3.1.8
+Run "treehouse update" to update
+
+🌳 Worktree returned to pool.
+teardown tally-health complete (window primary:fm-tally-health, worktree /private/tmp/fm-lab.X5X0FB/treehouse/.treehouse/tally-f67471/1/tally)
+Backlog: tally-health just finished (this home keeps no markdown backlog at /private/tmp/fm-lab.X5X0FB/data/backlog.md). Update /private/tmp/fm-lab.X5X0FB/data/backlog.md - move tally-health to Done, keep Done to the 10 most recent, then re-scan Queued and dispatch only work whose blockers are gone and date is due.
