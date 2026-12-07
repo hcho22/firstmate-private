@@ -154,6 +154,7 @@ Route durable knowledge to its most specific owner:
 - Captain preferences shared across secondmate domains belong in the primary home's `data/captain-shared.md` under the `secondmate-provisioning` contract.
 - Fleet-local operational facts no declared tier owns belong in curated, home-local `data/learnings.md`.
 - A correction of a worker's or firstmate's mistake keeps its note and is also recorded by class; once a class recurs, prefer an automatic check (lint rule, test, or script check) shipped as an ordinary task over another note, and keep notes for what no check can catch - load `correction-checks` before capturing such a correction and on any recurrence `bin/fm-corrections.sh` reports.
+- How to launch and check a project's app end to end belongs in that project's saved check recipe, which workers maintain (`bin/fm-check-recipe.sh`).
 - Task-scoped notes belong with the backlog item, and investigation findings belong in the scout report.
 - Knowledge useful to almost every contributor to one project belongs in that project's committed `AGENTS.md`, which only deliberate human edits extend.
 - A project's user-facing feature names, locations, and informal aliases belong in its committed feature map, which ships maintain under `feature-map`.

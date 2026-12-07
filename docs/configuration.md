@@ -112,7 +112,7 @@ Each effective `FM_HOME` contains private operational directories.
 
 - Project and secondmate registries.
 - Captain preferences and optional shared captain preferences.
-- Learnings, backlog, per-project task folders holding briefs, scout reports, and optional task status archives, the optional per-task no-mistakes pipeline-spend ledger, and the per-task no-mistakes rounds-to-pass ledger.
+- Learnings, backlog, per-project task folders holding briefs, scout reports, and optional task status archives, each project's saved check recipe, the optional per-task no-mistakes pipeline-spend ledger, and the per-task no-mistakes rounds-to-pass ledger.
 - The captain-question scorebook, which records each question this home puts to the captain and the kinds he handed to firstmate in this home (`bin/fm-scorebook.sh`).
   A secondmate home that escalates through its parent channel records nothing there, because the main home records the question when it asks the captain, and a grant given in the main home does not apply in a secondmate home.
 - The correction record, which records each correction of a worker's or firstmate's mistake by class so a recurring class becomes an automatic check (`bin/fm-corrections.sh`).
@@ -160,6 +160,15 @@ The pre-layout flat folders `data/<task-id>/` are still read, and never created,
 A backlog kept by a non-markdown tasks-axi backend holds its rows outside `data/`, so their links are not rewritten and the migration prints a note saying so.
 It checks each destination against the layout its own moves produce and orders the moves so a folder holding a needed name moves out of the way first, however long the chain; only moves that wait on each other in a cycle are refused, and it never rewrites a link that already names a project folder.
 Its header owns the flags, the order in which it places a folder, and its exit codes, and `--revert` is the recovery path that restores the flat layout.
+
+### Per-project check recipe
+
+A project folder may also hold that project's saved check recipe, `data/<ProjectDir>/check-recipe.sh`: one runnable file that launches the app so a worker can check a change end to end, kept from the steps that worked so the next worker reuses them instead of working them out again.
+It is a file, so it is never taken for a task folder.
+It lives in the home rather than in the project repository, so it serves every project, including one this home only contributes to, never rides in a pull request, and adds nothing to a project's committed `AGENTS.md`.
+Workers maintain it through the section every ship and scout brief for the project carries, and cleanup adopts the version a landed change needed; firstmate never runs or hand-writes a recipe.
+Each home keeps its own recipes, so a secondmate home does not share the main home's.
+[`bin/fm-check-recipe.sh`](../bin/fm-check-recipe.sh)'s header owns the recipe format, the brief section, and adoption.
 
 ### Format and lifecycle references
 

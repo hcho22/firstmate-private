@@ -161,6 +161,10 @@
 # additions of missing knowledge. A correction edits only the wrong text and
 # never runs fm-ensure-agents-md.sh, whose inserted sections and created
 # pointer file are themselves additions.
+# Ship and scout scaffolds filed under a project also carry the `# Check recipe`
+# section bin/fm-check-recipe.sh renders, naming that project's saved check
+# recipe; each scaffold's outside-worktree write rule admits exactly the recipe
+# files that section names, and that script owns the recipe's contract.
 # Scaffolds carry no role scope: fm-spawn.sh supplies fm_brief_worker_role from
 # fm-dod-lib.sh to every ship/scout launch brief, so this file never becomes a
 # second owner of a contract that must stay current across relaunches.
@@ -508,6 +512,17 @@ if [ "$KIND" = ship ] && [ "$MODE" = no-mistakes ]; then
   ASK_USER_BLOCK=$(fm_ask_user_escalation_block "$TASK_DIR")
 fi
 
+# The project's saved check recipe section, empty for a task with no project
+# (bin/fm-check-recipe.sh owns the section and the recipe contract).
+CHECK_RECIPE_BLOCK=
+if [ "$KIND" != secondmate ]; then
+  CHECK_RECIPE_BLOCK=$(FM_ROOT_OVERRIDE="$FM_ROOT" "$SCRIPT_DIR/fm-check-recipe.sh" brief-section "$TASK_DIR") || {
+    echo "error: could not render the check recipe section for task $ID" >&2
+    exit 1
+  }
+  [ -z "$CHECK_RECIPE_BLOCK" ] || CHECK_RECIPE_BLOCK+=$'\n\n'
+fi
+
 shell_quote() {
   printf "'"
   printf '%s' "$1" | sed "s/'/'\\\\''/g"
@@ -819,7 +834,7 @@ The report is the only thing that survives, so anything worth keeping must be in
 
 # Rules
 1. Never push to any remote and never open a PR.
-2. Stay inside this worktree; outside it, write only the report and status file below, except for the task's empty-inventory attestation through \`fm-captain-hold.sh complete --none\`, exactly as specified under Definition of done.
+2. Stay inside this worktree; outside it, write only the report and status file below and the check recipe files named under Check recipe, except for the task's empty-inventory attestation through \`fm-captain-hold.sh complete --none\`, exactly as specified under Definition of done.
 3. Use gh-axi for GitHub operations and chrome-devtools-axi for browser operations.
 4. Report status by appending one line:
    \`$STATUS_APPEND\`
@@ -842,7 +857,7 @@ $SHARED_NO_CD_RULE
 
 $WAIT_BLOCK$INBOX_SECTION
 
-$FEATURE_MAP_BLOCK# Definition of done
+${CHECK_RECIPE_BLOCK}$FEATURE_MAP_BLOCK# Definition of done
 Write your findings to \`$TASK_DIR/report.md\`.
 The report must stand alone: what you did, what you found, the evidence (commands run, output, file:line references), and what you recommend.
 $LAVISH_LINE
@@ -902,7 +917,7 @@ If the top-level path is the primary checkout or not the worktree you were launc
 # Rules
 $RULE1
 2. Keep project edits inside this worktree; keep proof outside it, under \`$TASK_DIR/\`, and scratch output there or in a temporary directory.
-   Outside the worktree, write only that task material and the status and steering-inbox records authorized below.
+   Outside the worktree, write only that task material, the status and steering-inbox records authorized below, and the check recipe files named under Check recipe.
    Leave the worktree clean before reporting done.
 3. $FORGE_RULE_LINE
 4. Report status by appending one line:
@@ -930,7 +945,7 @@ $SHARED_NO_CD_RULE
 
 $WAIT_BLOCK$INBOX_SECTION
 
-$FEATURE_MAP_BLOCK# Project memory
+${CHECK_RECIPE_BLOCK}$FEATURE_MAP_BLOCK# Project memory
 A project's \`AGENTS.md\` or \`CLAUDE.md\` is loaded into every agent session in that project, so edit it only to correct information that is factually wrong - including information your own change made wrong - and never to add knowledge because it is missing.
 A correction edits only the wrong text: do not run \`$FM_ROOT/bin/fm-ensure-agents-md.sh\`, create either file, or add sections, headings, or pointers alongside it.
 

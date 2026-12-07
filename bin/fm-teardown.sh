@@ -593,6 +593,8 @@ fi
 ID=$1
 TEARDOWN_LOST_SLOT_EXIT=4
 FORCE=
+# Set once the final landed-work proof below passes on the task's own copy.
+TEARDOWN_WORK_PROVEN_LANDED=0
 LEGACY_RECORD_GIVEN=0
 shift
 while [ "$#" -gt 0 ]; do
@@ -4240,6 +4242,7 @@ fi
 # returning it on either backend path.
 if teardown_owns_worktree && [ -d "$WT" ] && [ "$FORCE" != "--force" ]; then
   validate_worktree_teardown_safety || exit 1
+  TEARDOWN_WORK_PROVEN_LANDED=1
 fi
 
 if [ "$TEARDOWN_BACKLOG_APPLIES" = 1 ]; then
@@ -4320,6 +4323,13 @@ if [ "$KIND" = ship ] && [ "$MODE" = no-mistakes ] && teardown_owns_worktree; th
   FM_HOME="$FM_HOME" FM_STATE_OVERRIDE="$STATE" FM_DATA_OVERRIDE="$DATA" \
     "$SCRIPT_DIR/fm-nm-rounds.sh" record "$ID" >/dev/null \
     || echo "warning: could not record $ID's no-mistakes fix rounds; cleanup continues" >&2
+fi
+# A ship whose own change altered how its project's app launches or is checked
+# leaves the recipe that change needs in its task folder; now that its work is
+# proved landed, it becomes the project's saved recipe (bin/fm-check-recipe.sh).
+if [ "$KIND" = ship ] && [ "$TEARDOWN_WORK_PROVEN_LANDED" = 1 ]; then
+  FM_HOME="$FM_HOME" FM_DATA_OVERRIDE="$DATA" "$SCRIPT_DIR/fm-check-recipe.sh" adopt "$ID" >/dev/null \
+    || echo "warning: could not adopt $ID's proposed check recipe; cleanup continues" >&2
 fi
 
 # Fix 3 (see script header): sweep remote job workers abandoned by an already

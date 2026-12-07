@@ -4932,6 +4932,48 @@ test_teardown_records_no_rounds_for_a_direct_pr_task() {
   pass "teardown records no fix rounds for a task that ran no pipeline"
 }
 
+# A ship whose change needed a different check recipe leaves it in its task
+# folder; once cleanup has proved that work landed, the proposal becomes the
+# project's saved recipe (bin/fm-check-recipe.sh owns the adoption).
+test_teardown_adopts_a_landed_ship_check_recipe() {
+  local case_dir rc=0
+  case_dir=$(make_case check-recipe-landed)
+  write_meta "$case_dir" direct-PR ship
+  land_shippable_commit "$case_dir"
+  mkdir -p "$case_dir/data/project/task-x1"
+  printf '#!/bin/sh\necho landed\n' > "$case_dir/data/project/task-x1/check-recipe.sh"
+  run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+  expect_code 0 "$rc" "check-recipe-landed: teardown should succeed"
+  assert_grep "echo landed" "$case_dir/data/project/check-recipe.sh" \
+    "check-recipe-landed: the landed ship's proposal did not become the project's recipe"
+  [ -x "$case_dir/data/project/check-recipe.sh" ] \
+    || fail "check-recipe-landed: the adopted recipe is not executable"
+  assert_present "$case_dir/data/project/task-x1/check-recipe.sh.adopted" \
+    "check-recipe-landed: the adopted proposal was not marked adopted"
+  assert_no_grep "check recipe" "$case_dir/stderr" \
+    "check-recipe-landed: a clean adoption warned"
+  pass "teardown adopts a landed ship's proposed check recipe as its project's recipe"
+}
+
+# A forced cleanup discards work instead of landing it, so a recipe that work
+# needed must not replace the project's saved recipe.
+test_forced_teardown_adopts_no_check_recipe() {
+  local case_dir rc=0
+  case_dir=$(make_case check-recipe-forced)
+  write_meta "$case_dir" direct-PR ship
+  wt_commit "$case_dir" "unlanded work"
+  mkdir -p "$case_dir/data/project/task-x1"
+  printf '#!/bin/sh\necho saved\n' > "$case_dir/data/project/check-recipe.sh"
+  printf '#!/bin/sh\necho discarded\n' > "$case_dir/data/project/task-x1/check-recipe.sh"
+  run_teardown "$case_dir" --force > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+  expect_code 0 "$rc" "check-recipe-forced: forced teardown should succeed"
+  assert_grep "echo saved" "$case_dir/data/project/check-recipe.sh" \
+    "check-recipe-forced: discarded work replaced the project's saved recipe"
+  assert_present "$case_dir/data/project/task-x1/check-recipe.sh" \
+    "check-recipe-forced: the discarded work's proposal was marked adopted"
+  pass "a forced teardown adopts no check recipe from discarded work"
+}
+
 test_parked_own_run_is_aborted_before_teardown() {
   local case_dir rc head
   case_dir=$(make_case parked-run-abort)
@@ -7198,6 +7240,8 @@ fm_test_run_cases \
   test_teardown_records_unavailable_spend_for_a_gone_worktree \
   test_teardown_records_the_task_rounds_to_pass \
   test_teardown_records_no_rounds_for_a_direct_pr_task \
+  test_teardown_adopts_a_landed_ship_check_recipe \
+  test_forced_teardown_adopts_no_check_recipe \
   test_parked_own_run_is_aborted_before_teardown \
   test_parked_run_in_a_resolved_workspace_home_is_aborted \
   test_parked_own_run_concludes_on_passed_with_override_after_abort \
