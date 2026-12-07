@@ -1,0 +1,44 @@
+$ fm-proof.sh proof-dpr   # ready report with no proof line
+error: proof-dpr declares no visible proof: its ready report needs a 'note [at=<epoch>]: proof: ...' line naming each screenshot or recording, or 'proof: none - <why no visual proof applies>'
+[exit 1]
+
+$ fm-proof.sh proof-dpr   # real headless-Chrome screenshot inside task folder
+proof=visual
+file=$LAB/data/demo-proj/proof-dpr/after.png
+[exit 0]
+
+$ fm-proof.sh proof-dpr   # ADVERSARIAL: capture saved in a temporary directory
+error: proof-dpr: proof file $TMPDIR/tmp.X/after.png is outside the task folder $LAB/data/demo-proj/proof-dpr; save captures there so they stay private and outlive the worktree
+[exit 1]
+
+$ fm-proof.sh proof-dpr   # ADVERSARIAL: symlink in task folder pointing to temp dir
+error: proof-dpr: proof file $LAB/data/demo-proj/proof-dpr/linked.png is a link; save the capture itself in the task folder
+[exit 1]
+
+$ fm-proof.sh proof-dpr   # ADVERSARIAL: non-media file
+error: proof-dpr: proof file $LAB/data/demo-proj/proof-dpr/run.log is not a screenshot or recording (one of: png jpg jpeg gif webp mp4 mov webm)
+[exit 1]
+
+$ fm-proof.sh proof-dpr   # ADVERSARIAL: URL only, no private capture
+error: proof-dpr: the proof line names no screenshot or recording file; published URLs only add to a capture kept in the task folder
+[exit 1]
+
+$ fm-proof.sh proof-dpr   # ADVERSARIAL: none without reason
+error: proof-dpr: the proof line claims no visual proof without saying why: write 'none - <why no visual proof applies>'
+[exit 1]
+
+$ fm-proof.sh proof-dpr   # none with a reason
+proof=none
+reason=backend-only retry tuning, no screen or output changes
+[exit 0]
+
+$ fm-proof.sh proof-dpr   # capture + published URL
+proof=visual
+file=$LAB/data/demo-proj/proof-dpr/after.png
+url=https://github.com/user-attachments/assets/xyz
+[exit 0]
+
+$ fm-proof.sh proof-scout2   # ADVERSARIAL: scout task
+error: proof-scout2 is a scout, not a ship; only a ship's ready report carries visible proof
+[exit 1]
+

@@ -1,0 +1,11 @@
+1..9
+ok - visual proof: files in the task folder pass, any-case extensions and subfolders included, files print before published URLs
+ok - none: passes with a reason, refused bare or with an empty reason
+ok - missing proof: a proof token in a done or working line is not a declaration
+ok - newest declaration wins, in both directions
+ok - bad refs: missing, empty, non-media, outside, linked, relative, http, and glob refs are refused
+ok - published URLs only add to a capture kept in the task folder
+ok - a scout or secondmate record is refused
+ok - usage errors exit 2; missing status logs and task folders are refused
+ok - the proof check writes nothing
+FM_TEST_COMPLETE

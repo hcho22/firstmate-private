@@ -1,0 +1,62 @@
+===== proof-nm (175 lines) =====
+38:2. Keep project edits inside this worktree; keep proof outside it, under `$LAB/data/demo-proj/proof-nm/`, and scratch output there or in a temporary directory.
+## Visible proof
+Your ready report carries visible proof, so the reviewer can judge the change by seeing it work instead of reading its code.
+If anything about the change is visible to a user - a screen, page, rendered output, or app behavior someone can see or interact with - capture at least one screenshot or screen recording of it working; when the Firstmate spec names what the proof must show, capture that.
+Capture in an isolated test browser, simulator, or emulator with synthetic or anonymous test data, never the captain's signed-in browser session, a real account, or real personal data.
+Save each capture as a png, jpg, jpeg, gif, webp, mp4, mov, or webm file inside the task folder your rules name for proof, not in this worktree or a temporary directory, with no whitespace in its path.
+Proof complements automated tests and never replaces one you could write, and it claims only what the capture shows.
+If something stops you from capturing a change a user can see, such as a missing simulator or an operating-system permission, append `blocked [at=<epoch>]: {what stops the capture}` rather than reporting ready without proof.
+The pipeline's test step takes its own screenshots and recordings and, where the forge supports it, attaches them to the PR description it writes; never edit that description yourself.
+After CI is green, read the PR description back and add the https address of each image or recording it shows to your proof line; when it shows none, your own captures carry the proof alone.
+If an image or recording the PR description shows exposes private data - a real name, email address, account detail, token, or personal content - append `blocked [at=<epoch>]: {which image or recording, without repeating the private data}` instead of reporting ready, because everyone who can read the repository can open it.
+Before the `done:` report that ends your task, after any other line it requires, append one line naming the proof:
+`note [at=<epoch>]: proof: <file> [<file> ...] [<url> ...]`
+Each <file> is an absolute path inside the task folder, and each <url> is the https address of a copy the PR description shows.
+When nothing about the change is visible to a user, such as pure tooling or a backend change with no observable surface, append instead:
+`note [at=<epoch>]: proof: none - <why no visual proof applies>`
+Firstmate checks that line with `bin/fm-proof.sh` before it presents or lands your work, and sends the ready report back when the proof is missing, names a file it cannot open, or claims none for a change a user can see.
+A proof line written after the ready report hides that report, so when firstmate sends it back, append the corrected proof line and then the same ready report again.
+
+Follow the Firstmate `risk-recovery` skill for the accepted contract and evidence handoff to this selected delivery owner, including a proportionate public-safe impact, evidence-gap, recovery, and human-judgment summary.
+===== proof-dpr (135 lines) =====
+37:2. Keep project edits inside this worktree; keep proof outside it, under `$LAB/data/demo-proj/proof-dpr/`, and scratch output there or in a temporary directory.
+## Visible proof
+Your ready report carries visible proof, so the reviewer can judge the change by seeing it work instead of reading its code.
+If anything about the change is visible to a user - a screen, page, rendered output, or app behavior someone can see or interact with - capture at least one screenshot or screen recording of it working; when the Firstmate spec names what the proof must show, capture that.
+Capture in an isolated test browser, simulator, or emulator with synthetic or anonymous test data, never the captain's signed-in browser session, a real account, or real personal data.
+Save each capture as a png, jpg, jpeg, gif, webp, mp4, mov, or webm file inside the task folder your rules name for proof, not in this worktree or a temporary directory, with no whitespace in its path.
+Proof complements automated tests and never replaces one you could write, and it claims only what the capture shows.
+If something stops you from capturing a change a user can see, such as a missing simulator or an operating-system permission, append `blocked [at=<epoch>]: {what stops the capture}` rather than reporting ready without proof.
+In the PR description you write, say in one sentence what the proof shows and that the screenshot or recording is held privately for the reviewer.
+Never upload a capture to any host, commit one to any branch, or put a local path, username, or private value in the PR description; firstmate presents your captures to the reviewer.
+Before the `done:` report that ends your task, after any other line it requires, append one line naming the proof:
+`note [at=<epoch>]: proof: <file> [<file> ...]`
+Each <file> is an absolute path inside the task folder.
+When nothing about the change is visible to a user, such as pure tooling or a backend change with no observable surface, append instead:
+`note [at=<epoch>]: proof: none - <why no visual proof applies>`
+Firstmate checks that line with `bin/fm-proof.sh` before it presents or lands your work, and sends the ready report back when the proof is missing, names a file it cannot open, or claims none for a change a user can see.
+A proof line written after the ready report hides that report, so when firstmate sends it back, append the corrected proof line and then the same ready report again.
+
+Follow the Firstmate `risk-recovery` skill for the accepted contract and evidence handoff to this selected delivery owner, including a proportionate public-safe impact, evidence-gap, recovery, and human-judgment summary.
+===== proof-loc (131 lines) =====
+37:2. Keep project edits inside this worktree; keep proof outside it, under `$LAB/data/demo-proj/proof-loc/`, and scratch output there or in a temporary directory.
+## Visible proof
+Your ready report carries visible proof, so the reviewer can judge the change by seeing it work instead of reading its code.
+If anything about the change is visible to a user - a screen, page, rendered output, or app behavior someone can see or interact with - capture at least one screenshot or screen recording of it working; when the Firstmate spec names what the proof must show, capture that.
+Capture in an isolated test browser, simulator, or emulator with synthetic or anonymous test data, never the captain's signed-in browser session, a real account, or real personal data.
+Save each capture as a png, jpg, jpeg, gif, webp, mp4, mov, or webm file inside the task folder your rules name for proof, not in this worktree or a temporary directory, with no whitespace in its path.
+Proof complements automated tests and never replaces one you could write, and it claims only what the capture shows.
+If something stops you from capturing a change a user can see, such as a missing simulator or an operating-system permission, append `blocked [at=<epoch>]: {what stops the capture}` rather than reporting ready without proof.
+Nothing you publish here carries media, so your proof line is how the reviewer sees the work; never upload a capture to any host or commit one to any branch.
+Before the `done:` report that ends your task, after any other line it requires, append one line naming the proof:
+`note [at=<epoch>]: proof: <file> [<file> ...]`
+Each <file> is an absolute path inside the task folder.
+When nothing about the change is visible to a user, such as pure tooling or a backend change with no observable surface, append instead:
+`note [at=<epoch>]: proof: none - <why no visual proof applies>`
+Firstmate checks that line with `bin/fm-proof.sh` before it presents or lands your work, and sends the ready report back when the proof is missing, names a file it cannot open, or claims none for a change a user can see.
+A proof line written after the ready report hides that report, so when firstmate sends it back, append the corrected proof line and then the same ready report again.
+
+Follow the Firstmate `risk-recovery` skill for the accepted contract and evidence handoff to this selected delivery owner, including a proportionate public-safe impact, evidence-gap, recovery, and human-judgment summary.
+===== proof-scout: Visible proof count:
+0
