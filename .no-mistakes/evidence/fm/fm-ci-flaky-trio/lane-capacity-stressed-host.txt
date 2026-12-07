@@ -1,0 +1,5 @@
+## OLD (2d02c000) on a host that is swapping hard (stressed vm_stat ahead on PATH)
+not ok - a spawn with room in the budget: deferred: lane capacity of this home (/private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-lane-capacity-integration.f1oQ8Z/gate/home/config/lane-capacity) does not admit another lane: swap: swap-in 500000 pages/s
+deferred: task task-a was not launched and its backlog item stays queued - dispatch it again once this machine's lane capacity admits another lane: expected exit 0, got 75
+## NEW (7ef0973b) on the same swapping host
+ok - a real spawn is admitted with room, deferred with exit 75 and its item queued while a gate is closed or clearing, and admitted after it reopens

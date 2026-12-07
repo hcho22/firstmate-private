@@ -1,0 +1,16 @@
+## OLD (2d02c000) under 40 busy loops, run 1
+ok - teardown cannot race merged-poll authority consumption
+## OLD (2d02c000) under 40 busy loops, run 2
+ok - teardown cannot race merged-poll authority consumption
+## OLD (2d02c000) under 40 busy loops, run 3
+ok - teardown cannot race merged-poll authority consumption
+## OLD (2d02c000) under 40 busy loops, run 4
+ok - teardown cannot race merged-poll authority consumption
+## NEW (7ef0973b) under 40 busy loops, run 1
+ok - teardown cannot race merged-poll authority consumption
+## NEW (7ef0973b) under 40 busy loops, run 2
+ok - teardown cannot race merged-poll authority consumption
+## NEW (7ef0973b) under 40 busy loops, run 3
+ok - teardown cannot race merged-poll authority consumption
+## NEW (7ef0973b) under 40 busy loops, run 4
+ok - teardown cannot race merged-poll authority consumption

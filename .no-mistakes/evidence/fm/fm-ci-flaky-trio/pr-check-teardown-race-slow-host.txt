@@ -1,0 +1,8 @@
+## OLD (2d02c000), teardown stalled 1.5 s (slow-host stand-in), run 1
+not ok - teardown race: refused cleanup removed persisted authority
+## OLD (2d02c000), teardown stalled 1.5 s (slow-host stand-in), run 2
+not ok - teardown race: refused cleanup removed persisted authority
+## NEW (7ef0973b), teardown stalled 1.5 s (slow-host stand-in), run 1
+ok - teardown cannot race merged-poll authority consumption
+## NEW (7ef0973b), teardown stalled 1.5 s (slow-host stand-in), run 2
+ok - teardown cannot race merged-poll authority consumption

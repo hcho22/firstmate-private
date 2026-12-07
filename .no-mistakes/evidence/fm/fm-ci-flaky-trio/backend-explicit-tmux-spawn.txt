@@ -1,0 +1,23 @@
+## Baseline test (2d02c000) in a fresh checkout with no state/ under the code root
+not ok - explicit --backend tmux should spawn successfully
+error: could not resolve the shared Treehouse project lock for /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-backend-tests.iNG7hh/nobackend-project: expected exit 0, got 1
+not ok - explicit --backend tmux should spawn successfully even with HERDR_ENV=1 set
+error: could not resolve the shared Treehouse project lock for /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-backend-tests.iNG7hh/explicit-backend-project: expected exit 0, got 1
+not ok - fm-spawn.sh should auto-detect tmux and spawn successfully for nested tmux-in-herdr
+error: could not resolve the shared Treehouse project lock for /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-backend-tests.iNG7hh/nest-project: expected exit 0, got 1
+exit=0
+## Fixed test (7ef0973b), run 1
+ok - fm-spawn.sh: an explicit --backend tmux resolves silently and writes no backend= (missing means tmux)
+ok - fm-spawn.sh: explicit --backend tmux wins over an ambient HERDR_ENV=1 auto-detect marker
+ok - fm-spawn.sh: auto-detect resolves nested tmux-in-herdr to tmux and stays silent end to end
+exit=0
+## Fixed test (7ef0973b), run 2
+ok - fm-spawn.sh: an explicit --backend tmux resolves silently and writes no backend= (missing means tmux)
+ok - fm-spawn.sh: explicit --backend tmux wins over an ambient HERDR_ENV=1 auto-detect marker
+ok - fm-spawn.sh: auto-detect resolves nested tmux-in-herdr to tmux and stays silent end to end
+exit=0
+## Fixed test (7ef0973b), run 3
+ok - fm-spawn.sh: an explicit --backend tmux resolves silently and writes no backend= (missing means tmux)
+ok - fm-spawn.sh: explicit --backend tmux wins over an ambient HERDR_ENV=1 auto-detect marker
+ok - fm-spawn.sh: auto-detect resolves nested tmux-in-herdr to tmux and stays silent end to end
+exit=0

@@ -1,0 +1,2 @@
+## NEW (7ef0973b) against a teardown that drops persisted authority while refused (must fail)
+not ok - teardown race: refused cleanup removed persisted authority
