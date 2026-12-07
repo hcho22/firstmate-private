@@ -560,6 +560,7 @@ The [Relay configuration reference](configuration.md#promised-public-replies-sta
 
 Project-memory ownership and the crewmate corrections-only boundary are defined in [`AGENTS.md` section 6](../AGENTS.md#6-project-and-knowledge-management); `data/projects.md` stays a thin private registry.
 For manual project initialization, [`bin/fm-ensure-agents-md.sh`](../bin/fm-ensure-agents-md.sh) owns the `CLAUDE.md` pointer, self-governance insertion, and case-variant file refusal; its header and help document the explicit mark for equivalent project-owned guidance.
+A project's feature map is committed in the project too, outside its `AGENTS.md`, so the change that alters a user-facing feature updates the map in the same review; the [`feature-map` skill](../.agents/skills/feature-map/SKILL.md) owns its location, format, and upkeep, and [`bin/fm-brief.sh`](../bin/fm-brief.sh) points ship and scout briefs at it.
 
 ## Operational memory routing
 

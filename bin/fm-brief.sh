@@ -116,7 +116,16 @@
 # scaffold refuses a publishing mode that the home's role or recorded consent
 # does not authorize, before the contract exists. Pass it on every ship
 # scaffold so detection does not depend on the caller recognizing the repo;
-# bin/fm-spawn.sh repeats the check at launch regardless.
+# bin/fm-spawn.sh repeats the check at launch regardless. It is also the first
+# place the feature-map pointer below looks.
+# Ship and scout scaffolds add a "# Feature map" section when the task's project
+# keeps FEATURE_MAP.md at its root; .agents/skills/feature-map/SKILL.md owns the
+# map's location, format, and upkeep. The project directory checked is
+# --project when it is passed, otherwise projects/<repo-name> under the active
+# home (FM_PROJECTS_OVERRIDE selects another projects directory). That fallback
+# reads the caller-supplied repo string only to place an advisory pointer, never
+# for a safety or delivery decision. A missing map, directory, or repo name adds
+# nothing, and the worker always reads the map from its own worktree.
 # The generated ship brief records the chosen mode as a fixed machine-readable
 # "Delivery contract: mode=<mode>" line, followed by " forge=gerrit shape=squash"
 # on Gerrit, " forge=forgejo" on Forgejo, or " forge=external" on an external
@@ -231,6 +240,7 @@ else
 fi
 CONFIG="${FM_CONFIG_OVERRIDE:-$FM_HOME/config}"
 case "$CONFIG" in /*) ;; *) CONFIG="$PWD/$CONFIG" ;; esac
+PROJECTS="${FM_PROJECTS_OVERRIDE:-$FM_HOME/projects}"
 KIND=ship
 HERDR_LAB=0
 NO_PROJECTS=0
@@ -760,6 +770,27 @@ IFS= read -r -d '' SHARED_NO_CD_RULE <<'EOF' || true
 EOF
 SHARED_NO_CD_RULE=${SHARED_NO_CD_RULE%$'\n'}
 
+# The feature-map pointer is one shared string for ship and scout, so a
+# promoted scout already carries the ship's upkeep rule. It is emitted only
+# when the project keeps a map; the header owns which directory is checked.
+FEATURE_MAP_DIR=
+if [ "$PROJECT_DIR_SET" -eq 1 ] && [ -n "$PROJECT_DIR" ]; then
+  FEATURE_MAP_DIR=$PROJECT_DIR
+elif [ -n "$REPO" ]; then
+  FEATURE_MAP_DIR="$PROJECTS/$REPO"
+fi
+FEATURE_MAP_BLOCK=
+if [ -n "$FEATURE_MAP_DIR" ] && [ -f "$FEATURE_MAP_DIR/FEATURE_MAP.md" ]; then
+  IFS= read -r -d '' FEATURE_MAP_BLOCK <<EOF || true
+# Feature map
+This project keeps a feature map in \`FEATURE_MAP.md\` at its repository root: the user-facing names of its screens, areas, and features, where each one sits, and what it does.
+Read it before you work on, look for, or describe any part of the user interface, and use its names in your work and reports, so a description such as "the thing in the top-left" means the same feature to you, firstmate, and every other worker.
+A change you deliver that adds, renames, moves, or removes a user-facing screen or feature updates the map in that same change.
+Read \`$FM_ROOT/.agents/skills/feature-map/SKILL.md\` before you edit the map, and whenever a description in your task fits no entry or several; it owns the map's format and upkeep.
+
+EOF
+fi
+
 if [ -n "$BASE_BRANCH" ]; then
   SETUP_BASE="You are in a disposable git worktree of ${REPO:-the task repository}, at a detached HEAD on a clean copy of its base branch.
 Base branch: $BASE_BRANCH"
@@ -811,7 +842,7 @@ $SHARED_NO_CD_RULE
 
 $WAIT_BLOCK$INBOX_SECTION
 
-# Definition of done
+$FEATURE_MAP_BLOCK# Definition of done
 Write your findings to \`$TASK_DIR/report.md\`.
 The report must stand alone: what you did, what you found, the evidence (commands run, output, file:line references), and what you recommend.
 $LAVISH_LINE
@@ -899,7 +930,7 @@ $SHARED_NO_CD_RULE
 
 $WAIT_BLOCK$INBOX_SECTION
 
-# Project memory
+$FEATURE_MAP_BLOCK# Project memory
 A project's \`AGENTS.md\` or \`CLAUDE.md\` is loaded into every agent session in that project, so edit it only to correct information that is factually wrong - including information your own change made wrong - and never to add knowledge because it is missing.
 A correction edits only the wrong text: do not run \`$FM_ROOT/bin/fm-ensure-agents-md.sh\`, create either file, or add sections, headings, or pointers alongside it.
 
