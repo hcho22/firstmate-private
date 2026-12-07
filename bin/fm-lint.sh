@@ -73,7 +73,9 @@
 # address-space limit (FM_LINT_ROOT_MEMORY_KIB, default 12582912 = 12 GiB of
 # virtual address space per analysis process), which is not a resident-memory
 # ceiling; check aggregate runner RSS in CI. Where it does not (macOS), a
-# resident watchdog stops a root once its process tree's resident set exceeds
+# resident watchdog stops a root once its process tree's memory (per process,
+# the larger of its resident set and its macOS physical footprint, so pages
+# compressed or swapped out under host memory pressure still count) exceeds
 # FM_LINT_ROOT_RESIDENT_KIB (default 8388608 = 8 GiB, the usable heap the
 # address-space limit leaves), so both hosts fall back on the same roots. The
 # sizing rationale and RSS reduction threshold live beside ROOT_MEMORY_KIB
@@ -274,8 +276,10 @@ fm_lint_classify_root() {  # <rc> <root-stderr-file>
 # The address-space mechanism sets ulimit -v; a limit the host cannot apply
 # exits 97 so the parent reports limit-unavailable instead of running
 # uncapped. The resident mechanism runs the command under a watchdog that
-# samples the resident set of the command's whole process tree every half
-# second and, once it exceeds the ceiling, terminates the processes below the
+# samples the memory of the command's whole process tree every half second
+# (per process, the larger of its resident set and, on macOS, its physical
+# footprint, which still counts pages the compressor or swap took out of the
+# resident set) and, once it exceeds the ceiling, terminates the processes below the
 # timing wrapper (so the peak RSS record is still written), then KILLs
 # whatever is left after two seconds and exits 96. The none mechanism applies
 # no ceiling.
@@ -319,7 +323,21 @@ fm_lint_root_payload() {  # <rss-file> <address-space|resident|none> <limit-kib>
     my $child = fork;
     exit 127 unless defined $child;
     if ($child == 0) { exec { $ARGV[0] } @ARGV; exit 127 }
-    # The resident set of $child and every descendant, from one ps snapshot.
+    # macOS physical footprint in KiB, which keeps compressed and swapped
+    # pages that drop out of the resident set: proc_pid_rusage(RUSAGE_INFO_V0)
+    # through SYS_proc_info (336) call PROC_INFO_CALL_PIDRUSAGE (9), whose
+    # ri_phys_footprint is the eighth 64-bit field after the 16-byte uuid.
+    # Zero where it cannot be read, so the resident set still bounds the root.
+    sub footprint {
+      my $pid = shift;
+      return 0 unless $^O eq "darwin";
+      my $buf = "\0" x 96;
+      my $rc = eval { syscall(336, 9, $pid + 0, 0, 0, $buf, 0) };
+      return 0 unless defined $rc && $rc == 0;
+      return int((unpack "x16 Q10", $buf)[7] / 1024);
+    }
+    # The memory of $child and every descendant, from one ps snapshot: each
+    # process counts the larger of its resident set and its footprint.
     sub tree {
       open(my $ps, "-|", "ps", "-A", "-o", "pid=", "-o", "ppid=", "-o", "rss=") or return;
       my (%kids, %rss);
@@ -335,7 +353,8 @@ fm_lint_root_payload() {  # <rss-file> <address-space|resident|none> <limit-kib>
       while (@queue) {
         my $pid = shift @queue;
         push @pids, $pid;
-        $total += $rss{$pid};
+        my $kib = footprint($pid);
+        $total += $kib > $rss{$pid} ? $kib : $rss{$pid};
         push @queue, @{$kids{$pid} || []};
       }
       return ($total, @pids);
@@ -350,7 +369,7 @@ fm_lint_root_payload() {  # <rss-file> <address-space|resident|none> <limit-kib>
         $next_sample = time + 0.5;
         my ($total, @pids) = tree();
         if (defined $total && $total > $limit) {
-          printf STDERR "fm-lint.sh: per-root resident memory %d KiB exceeded the %d KiB limit\n", $total, $limit;
+          printf STDERR "fm-lint.sh: per-root memory %d KiB exceeded the %d KiB limit\n", $total, $limit;
           shift @pids if @pids > 1;
           kill "TERM", @pids;
           my $kill_at = time + 2;

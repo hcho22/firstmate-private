@@ -2063,6 +2063,42 @@ test_root_memory_limit_reports_a_named_death() {
   pass "a root over its enforced memory limit fails by name with a memory reason"
 }
 
+# On macOS the resident watchdog must still stop a root whose memory left the
+# resident set: under host pressure the compressor and swap take pages out of
+# ps RSS, but they stay in the process's physical footprint. A ps that reports
+# every resident set as zero stands in for that pressure, so only the
+# footprint can see the hoarder's 512 MiB over a 256 MiB ceiling.
+test_resident_watchdog_counts_compressed_and_swapped_memory() {
+  if [ "$(uname)" != Darwin ] || ! fm_lint_resident_readable \
+    || ! fm_lint_without_address_space true; then
+    pass "SKIP (not a macOS host taking the resident watchdog): physical footprint check"
+    return
+  fi
+  local tmp fakebin out rc hoarder
+  tmp=$(fm_test_tmproot fm-lint-footprint)
+  fakebin=$(fm_fakebin "$tmp")
+  fm_lint_stub_reactive_shellcheck "$fakebin"
+  cat > "$fakebin/ps" <<'SH'
+#!/usr/bin/env bash
+/bin/ps "$@" | awk '$3 ~ /^[0-9]+$/ { $3 = 0 } { print }'
+SH
+  chmod +x "$fakebin/ps"
+  hoarder="$tmp/hoarder.sh"
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$hoarder"
+  rc=0
+  out=$(fm_lint_without_address_space env PATH="$fakebin:$PATH" FM_LINT_JOBS=1 \
+    FM_LINT_ROOT_RESIDENT_KIB=262144 \
+    "$LINT" --telemetry "$tmp/footprint.tsv" "$hoarder" 2>&1) || rc=$?
+  [ "$rc" -ne 0 ] || fail "the watchdog missed a root whose memory was outside the resident set"$'\n'"$out"
+  grep -q $'^meta\troot_memory_mechanism\tresident$' "$tmp/footprint.roots.tsv" \
+    || fail "a macOS host did not take the resident watchdog"
+  assert_contains "$out" "exceeded the 262144 KiB limit" \
+    "the watchdog did not report the footprint that stopped the root"
+  awk -F '\t' '$1 == "end" && $3 ~ /hoarder\.sh$/ && $10 == "memory" { found=1 } END { exit !found }' \
+    "$tmp/footprint.roots.tsv" || fail "the footprint-stopped root was not recorded as a memory stop"$'\n'"$out"
+  pass "the macOS watchdog counts compressed and swapped memory through the physical footprint"
+}
+
 test_memory_failure_retries_without_external_sources() {
   local tmp fakebin fixture out rc log rss_kib require_bounds=0 mode
   local -a modes=(0)
@@ -2683,6 +2719,7 @@ test_jobs_are_deterministic_and_complete
 test_worker_trees_stop_on_signal
 test_root_deadline_names_the_root_and_reaps_the_tree
 test_root_memory_limit_reports_a_named_death
+test_resident_watchdog_counts_compressed_and_swapped_memory
 test_memory_failure_retries_without_external_sources
 test_memory_fallback_spends_only_the_remaining_root_deadline
 test_memory_evidence_outranks_findings_and_signal_reasons
