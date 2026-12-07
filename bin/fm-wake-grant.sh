@@ -18,9 +18,14 @@ cleanup() {
   [ "$LOCK_HELD" = false ] || fm_lock_release "$FM_WAKE_QUEUE_LOCK"
   exit "$status"
 }
+# HUP and TERM keep bash's native fatal-signal handling: it runs cleanup through
+# the EXIT trap, then the grant dies of that signal (143 for TERM to a bash
+# caller). A trap body such as 'exit 143' is not reliable: bash 5.2 can drop it
+# (watcher_stop_signals in bin/fm-watch.sh owns why), and the grant then went on
+# to report success for a change it never made. INT keeps its trap because bash
+# ignores a direct SIGINT while a child runs.
 trap cleanup EXIT
 trap 'exit 130' INT
-trap 'exit 143' TERM
 
 # fm-wake-lib.sh owns both the grant row-list shape and the owner-record read.
 rows_valid() { fm_wake_grant_rows_valid "$1"; }

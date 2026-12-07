@@ -46,6 +46,60 @@ test_lost_boundary_handoff() { assert_lost_handoff_keeps_watching boundary; }
 test_lost_pass_through_handoff() { assert_lost_handoff_keeps_watching pass-through; }
 
 
+# The next host stops a hand-back owner with one TERM and KILLs it 10s later,
+# skipping its cleanup, so TERM must end the owner whatever it is doing. A TERM
+# trap body cannot promise that: bash runs it only after the child the owner
+# waits on returns, and bash 5.2 can drop it outright (the stop-signal comment
+# in bin/fm-supervision-handoff.sh). The owner's one-second poll sleep here
+# blocks past the exit wait, so only a TERM honored mid-child stops the owner
+# inside it, and that sleep still running once the owner is gone proves it did
+# not wait for it; its removed owner record and the recorded arm it leaves for
+# the next park prove its cleanup still ran.
+test_term_stops_a_handoff_owner_blocked_in_a_child() {
+  local home owner arm blocked
+  [ "$FM_TEST_STUB_MAX_BLOCK_SECONDS" -gt 60 ] \
+    || fail "fixture: the blocked sleep must outlast the 60-second exit wait, got ${FM_TEST_STUB_MAX_BLOCK_SECONDS}s"
+  home=$(make_primary_home handoff-term-blocked-child)
+  : > "$home/config/supervision-handoff-ack"
+  : > "$home/hook.own-group"
+  cat > "$home/fakebin/sleep" <<'SH'
+#!/bin/bash
+pid=''
+if [ "${1:-}" = 1 ] && [ -f "$FM_HOME/block-owner" ] && [ ! -e "$FM_HOME/owner-blocked" ]; then
+  IFS= read -r pid < "$FM_HOME/block-owner" || true
+  if [ "$PPID" = "$pid" ]; then
+    printf '%s\n' "$$" > "$FM_HOME/owner-blocked"
+    exec /bin/sleep "$FM_TEST_STUB_MAX_BLOCK_SECONDS"
+  fi
+fi
+exec /bin/sleep "$@"
+SH
+  chmod +x "$home/fakebin/sleep"
+  FM_SUPERVISION_HANDOFF_RETRY_SECONDS=3600 FM_SUPERVISION_HOST_PARK_SECONDS=3600 \
+    FM_TEST_SUPERVISION_HOST_CLOCK="$home/park-clock" start_hook_session "$home"
+  turn_end "$home"
+  wait_until 150 watcher_live "$home" || fail "handoff term blocked: no initial watcher"
+  echo 3600 > "$home/park-clock"
+  wait_until_deadline 60 hook_exited "$home" || fail "handoff term blocked: no hand-back"
+  kill -TERM -- "-$(cat "$home/hook.pgid")" 2>/dev/null || true
+  owner=$(cut -f1 "$home/state/.supervision-handoff-owner")
+  arm=$(cut -f1 "$home/state/.supervision-host-left")
+  [ -n "$owner" ] && [ -n "$arm" ] || fail "handoff term blocked: no recorded owner and arm"
+  printf '%s\n' "$owner" > "$home/block-owner"
+  wait_until_deadline 60 test -s "$home/owner-blocked" || fail "handoff term blocked: the owner never waited on its blocked sleep"
+  blocked=$(cat "$home/owner-blocked")
+  kill -TERM "$owner"
+  wait_until_deadline 60 pid_gone "$owner" \
+    || fail "handoff term blocked: the owner did not stop within 60s of TERM while it waited on a child"
+  kill -0 "$blocked" 2>/dev/null || fail "handoff term blocked: the owner stopped only after its blocked child returned"
+  kill -TERM "$blocked" 2>/dev/null || true
+  assert_absent "$home/state/.supervision-handoff-owner" "handoff term blocked: the stopped owner left its record"
+  kill -0 "$arm" 2>/dev/null || fail "handoff term blocked: the stopped owner did not leave its recorded arm for the next park"
+  stop_home_processes "$home"
+  pass "host+hook: a TERM stops a hand-back owner without waiting on its child, and it still leaves its arm for the next park"
+}
+
+
 # A close that turns main-only at its turn hands back through the same opt-in
 # path and must keep its pass-through row too. The hand-back stops the successor
 # this turn confirmed, and the owner replaces that stopped arm within its poll,
@@ -724,6 +778,7 @@ run_cases_stopping_homes \
   test_returned_driver_is_caught_away \
   test_lost_boundary_handoff \
   test_lost_pass_through_handoff \
+  test_term_stops_a_handoff_owner_blocked_in_a_child \
   test_acknowledged_handoff_at_the_turn_keeps_the_pass_through_row \
   test_handoff_retry_respects_the_receiving_pane \
   test_handoff_retry_reaches_the_receiving_herdr_pane \

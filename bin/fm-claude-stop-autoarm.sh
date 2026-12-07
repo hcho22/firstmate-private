@@ -47,7 +47,8 @@
 #     waits on inside this hook-owned process tree (never a fire-and-forget
 #     shell &); Claude owns the process group, so its timeout/session teardown
 #     kills arm and watcher together, and the hook TERMs the arm with itself.
-#     HUP, TERM, and INT follow the session-aware interruption contract in
+#     HUP, TERM, and INT that reach the hook while it waits on its arm or host
+#     follow the session-aware interruption contract in
 #     docs/turnend-guard.md. Claude does not deliver the exit 2 of a hook it
 #     terminated at the configured timeout
 #     as a rewake (measured on Claude Code 2.1.278 and 2.1.281,
@@ -343,6 +344,7 @@ MY_GEN=$FM_AUTOARM_MY_GEN
 autoarm_commit() {  # <outcome> [marker-file] [interrupted-session-identity]
   local outcome=$1 marker=${2:-} marker_identity=${3:-} session_pid recovery
   stopfailure_pace
+  autoarm_hold_signals
   if [ "$outcome" = rewake ]; then
     fm_session_lock_owned_by_self "$STATE" || return 2
     session_pid=$(sed -n '1p' "$STATE/.lock" 2>/dev/null || true)
@@ -367,9 +369,9 @@ autoarm_record() {  # <outcome>
 # Before a StopFailure-triggered commit that delivers an exit-2 continuation,
 # wait out whatever remains of the previous one's cooldown, and record the
 # committed one so the next is paced in turn (header "StopFailure storm
-# bound"). A Stop firing is never paced. The wait is interruptible so the
-# signal traps still run promptly, and a firing that waited goes silent when
-# AFK appeared or main's need vanished meanwhile.
+# bound"). A Stop firing is never paced. The wait is interruptible so a stop
+# still ends the hook promptly, and a firing that waited goes silent when AFK
+# appeared or main's need vanished meanwhile.
 stopfailure_pace() {
   local m remaining
   [ "$HOOK_EVENT_NAME" = StopFailure ] || return 0
@@ -378,7 +380,7 @@ stopfailure_pace() {
   remaining=$(( m + STOPFAIL_REWAKE_COOLDOWN - $(date +%s) ))
   [ "$remaining" -gt 0 ] || return 0
   sleep "$remaining" &
-  wait "$!" 2>/dev/null || true
+  autoarm_wait "$!"
   if [ -e "$STATE/.afk" ]; then
     autoarm_record afk
   elif ! need_main; then
@@ -418,6 +420,7 @@ stopfailure_paced() {
 autoarm_commit_attended_alarm() {
   local session_id budget_session budget_count rc=1 i=0
   stopfailure_pace
+  autoarm_hold_signals
   fm_lock_try_acquire "$OWNER_LOCK" || return 1
   while ! fm_lock_try_acquire "$BUDGET_LOCK"; do
     if [ "$i" -ge 20 ]; then
@@ -535,9 +538,11 @@ autoarm_exit_suppressed() {  # <cause> [interrupted-session-identity]
 handle_autoarm_signal() {
   local signal=$1
   trap - HUP TERM INT
+  AUTOARM_FINISHING=1
   if [ -n "${ARM_PID:-}" ]; then
     kill -TERM "$ARM_PID" 2>/dev/null || true
     wait "$ARM_PID" 2>/dev/null || true
+    ARM_PID=
   fi
   [ -z "${OUT:-}" ] || rm -f "$OUT" 2>/dev/null || true
   if ! fm_autoarm_session_matches "$STATE" "$SESSION_IDENTITY" "$SESSION_ID"; then
@@ -562,8 +567,52 @@ handle_autoarm_signal() {
   autoarm_exit_suppressed "firstmate watcher auto-arm interrupted by $signal - the failure episode notice was already consumed" "$SESSION_IDENTITY"
 }
 
-trap 'handle_autoarm_signal HUP' HUP
-trap 'handle_autoarm_signal TERM' TERM
+# HUP and TERM keep bash's native fatal-signal handling except while the hook
+# waits on its arm, its host, or a StopFailure pacing sleep (autoarm_wait),
+# which is where the hook timeout and session teardown above find it. A trap
+# body is not reliable elsewhere: bash 5.2 can drop one that is pending when it
+# parses a command substitution (watcher_stop_signals in bin/fm-watch.sh owns
+# why), which left a TERMed hook arming again, while a waited child returns to
+# its trap before anything is parsed. A stop in those waits runs
+# handle_autoarm_signal; anywhere else before a terminal commit it ends the
+# hook at once through autoarm_exit_cleanup, which stops an arm it started, and
+# this generation's open claim is superseded as any dead owner's is. From a
+# terminal commit on, autoarm_hold_signals ignores HUP, INT, and TERM, because
+# a committed outcome decides the exit status (header "Translation") and a
+# stop there would lose a rewake already recorded as owned, such as the one
+# loud attended alarm. INT otherwise keeps its trap because bash ignores a
+# direct SIGINT while a child runs.
+# AUTOARM_FINISHING is 1 once the handler ran or a terminal commit began, so a
+# later pacing wait leaves the disposition alone.
+AUTOARM_FINISHING=0
+AUTOARM_WAIT_RC=0
+autoarm_wait() {  # <pid>: wait for it, its status in AUTOARM_WAIT_RC
+  if [ "$AUTOARM_FINISHING" -eq 0 ]; then
+    trap 'handle_autoarm_signal HUP' HUP
+    trap 'handle_autoarm_signal TERM' TERM
+  fi
+  AUTOARM_WAIT_RC=0
+  wait "$1" 2>/dev/null || AUTOARM_WAIT_RC=$?
+  [ "$AUTOARM_FINISHING" -ne 0 ] || trap - HUP TERM
+}
+
+# An ignored signal has no trap body to drop, and the hook exits right after
+# any terminal commit, won or refused.
+autoarm_hold_signals() {
+  AUTOARM_FINISHING=1
+  trap '' HUP INT TERM
+}
+
+# shellcheck disable=SC2329 # Invoked indirectly by the EXIT trap below.
+autoarm_exit_cleanup() {
+  if [ -n "${ARM_PID:-}" ]; then
+    kill -TERM "$ARM_PID" 2>/dev/null || true
+    wait "$ARM_PID" 2>/dev/null || true
+  fi
+  [ -z "${OUT:-}" ] || rm -f "$OUT" 2>/dev/null || true
+}
+
+trap autoarm_exit_cleanup EXIT
 trap 'handle_autoarm_signal INT' INT
 
 # X mode cadence: source the generated config so an X instance polls at its
@@ -591,7 +640,7 @@ run_arm() {  # <output file, or empty for none>
     FM_GUARD_GRACE="$GRACE" "$SCRIPT_DIR/fm-watch-arm.sh" >/dev/null 2>&1 &
   fi
   ARM_PID=$!
-  wait "$ARM_PID" || true
+  autoarm_wait "$ARM_PID"
   CLOSED_ARM_PID=$ARM_PID
   ARM_PID=
 }
@@ -661,11 +710,15 @@ while [ "$attempt" -lt "$AUTOARM_ATTEMPTS" ]; do
   attempt=$((attempt + 1))
   OUT=$(mktemp "$STATE/.claude-autoarm-output.XXXXXX") || OUT=
   if [ "$HOST_MODE" -eq 1 ]; then
-    HOST_RC=0
+    # Waited like the arm, so a stop does not wait out a whole park.
     FM_SUPERVISION_HOST_AUTOARM_GEN=$MY_GEN FM_SUPERVISION_HOST_OWNER_PID=$$ \
       FM_SUPERVISION_HOST_PRIMARY=claude FM_GUARD_GRACE="$GRACE" \
       FM_WARM_COMPACT_TRANSCRIPT=$(printf '%s' "$PAYLOAD" | jq -r '.transcript_path // empty' 2>/dev/null) \
-      "$SCRIPT_DIR/fm-supervision-host.sh" park >"${OUT:-/dev/null}" 2>&1 || HOST_RC=$?
+      "$SCRIPT_DIR/fm-supervision-host.sh" park >"${OUT:-/dev/null}" 2>&1 &
+    ARM_PID=$!
+    autoarm_wait "$ARM_PID"
+    ARM_PID=
+    HOST_RC=$AUTOARM_WAIT_RC
   else
     run_arm "$OUT"
   fi

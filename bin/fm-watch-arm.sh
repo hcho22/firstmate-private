@@ -283,7 +283,7 @@ cycle_log_append() {
 
   i=0
   while ! fm_lock_try_acquire "$CYCLE_LOG_LOCK"; do
-    [ "$i" -lt 20 ] || return 0
+    [ "$i" -lt 20 ] || { cycle_active=0; return 0; }
     sleep 0.02
     i=$((i + 1))
   done
@@ -541,17 +541,33 @@ attach_and_wait() {
   done
 }
 
-# shellcheck disable=SC2329 # Invoked indirectly by the signal traps below.
-handle_attached_signal() {
-  local signal=$1 rc=$2
-  trap - HUP TERM INT
-  cycle_log_append "$rc" "$signal" arm-interrupted none
-  exit "$rc"
+# Stop dispositions. HUP and TERM keep bash's native fatal-signal handling,
+# which runs arm_exit_cleanup through the EXIT trap and then ends the arm by
+# that signal, so its owner still reads that signal's own status. A trap body
+# is not reliable for them: bash 5.2 can drop it (watcher_stop_signals in
+# bin/fm-watch.sh owns why), which left a TERMed arm following its watcher.
+# INT keeps its trap because bash ignores a direct SIGINT while a child runs,
+# and names itself to the cleanup; a native stop cannot (bash exposes the
+# signal only from 5.3), so its cycle record carries an unknown exit code and
+# signal.
+#
+# Every deliberate exit first closes its cycle and reaps its child, so the
+# cleanup acts only on a stop: it forwards the stop to a live child at the
+# startup safe point (term_child_at_safe_point), records the cycle the stop
+# cut short as arm-interrupted, and removes the child's output.
+ARM_STOP_RC=unknown
+ARM_STOP_SIGNAL=unknown
+# shellcheck disable=SC2329 # Invoked indirectly by the EXIT trap below.
+arm_exit_cleanup() {
+  if [ -n "${child:-}" ] && fm_pid_alive "$child"; then
+    term_child_at_safe_point
+  fi
+  cycle_log_append "$ARM_STOP_RC" "$ARM_STOP_SIGNAL" arm-interrupted none
+  [ -z "${child:-}${child_out:-}" ] || cleanup_child
 }
 
-trap 'handle_attached_signal HUP 129' HUP
-trap 'handle_attached_signal TERM 143' TERM
-trap 'handle_attached_signal INT 130' INT
+trap arm_exit_cleanup EXIT
+trap 'ARM_STOP_RC=130 ARM_STOP_SIGNAL=INT; exit 130' INT
 
 watch_output_has_wake() {
   local out=$1
@@ -715,6 +731,8 @@ if [ "$mode" = take-over ]; then
     case $? in
       0) TAKEN_OVER=1 ;;
       3) exit 0 ;;
+      # Not stopped: the plain attach below opens its own cycle.
+      *) cycle_active=0 ;;
     esac
   fi
 fi
@@ -741,14 +759,14 @@ child_out=
 # Follow the live owned child until it exits, then return its status.
 #
 # This polls instead of blocking in a bare `wait "$child"` on purpose. Stock
-# macOS bash 3.2 interrupts a blocked `wait` for a trapped signal, but a signal
+# macOS bash 3.2 interrupts a blocked `wait` for a stop signal, but a signal
 # that became pending in the instant before the builtin started blocking is not
 # noticed until the child exits, which for a live watcher is never: the arm
 # ignored the HUP or TERM that stopped it and kept the watcher running (a
-# harness stopping the arm right after it printed 'started' hit this). Traps do
-# run at every command boundary, so a foreground sleep between liveness checks
-# bounds the delay to one poll, and once the child is gone `wait` only collects
-# the status bash already holds.
+# harness stopping the arm right after it printed 'started' hit this). Bash acts
+# on a pending stop by the next command boundary, so a foreground sleep between
+# liveness checks bounds the delay to one poll, and once the child is gone
+# `wait` only collects the status bash already holds.
 follow_owned_child() {
   while fm_pid_alive "$child"; do
     sleep "$ATTACH_POLL"
@@ -792,24 +810,11 @@ term_child_at_safe_point() {
     fi
     sleep 0.1
   done
-  wait "$child" 2>/dev/null
+  local rc=0
+  wait "$child" 2>/dev/null || rc=$?
+  child=
+  return "$rc"
 }
-
-# shellcheck disable=SC2329 # Invoked indirectly by the signal traps below.
-handle_arm_signal() {
-  local signal=$1 rc=$2
-  trap - HUP TERM INT
-  if [ -n "$child" ] && fm_pid_alive "$child"; then
-    term_child_at_safe_point
-  fi
-  cycle_log_append "$rc" "$signal" arm-interrupted none
-  cleanup_child
-  exit "$rc"
-}
-
-trap 'handle_arm_signal HUP 129' HUP
-trap 'handle_arm_signal TERM 143' TERM
-trap 'handle_arm_signal INT 130' INT
 
 child_out=$(mktemp "$STATE/.watch-arm-output.XXXXXX") || {
   echo "watcher: FAILED - no live watcher with a fresh beacon"
@@ -902,6 +907,7 @@ while :; do
       if ! handling_generation=$(handling_successor_generation); then
         cleanup_child
         wait "$child" 2>/dev/null || true
+        child=
         cycle_log_append 1 none handling-handoff-failed none
         echo "watcher: FAILED - established successor could not inspect handling state"
         exit 1
@@ -949,8 +955,8 @@ if [ -n "$child" ] && fm_pid_alive "$child"; then
 else
   wait "$child" 2>/dev/null
   rc=$?
+  child=
 fi
-trap - HUP TERM INT
 # Startup can fail while the safe-point wait is still joining the child.
 # Read its final output only after that join, before cleanup removes the file.
 print_watch_output "$child_out"

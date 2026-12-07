@@ -90,8 +90,15 @@ cleanup() {
   [ -z "$OUT" ] || rm -f "$OUT"
   [ "$(cut -f1 "$OWNER" 2>/dev/null)" != "$$" ] || rm -f "$OWNER"
 }
+# HUP and TERM keep bash's native fatal-signal handling: it runs cleanup through
+# the EXIT trap at once, even mid-child, then this owner dies of that signal; no
+# caller reads its status. A trap body is not reliable: bash 5.2 can drop it
+# (watcher_stop_signals in bin/fm-watch.sh owns why), and it waits for the
+# current child, while the next host KILLs an owner still alive 10s after its
+# TERM, skipping this cleanup. INT keeps its trap because bash ignores a direct
+# SIGINT while a child runs.
 trap cleanup EXIT
-trap 'exit 0' TERM INT
+trap 'exit 0' INT
 
 session_owned() {
   [ "$(cat "$STATE/.lock" 2>/dev/null)" = "$SESSION" ] \

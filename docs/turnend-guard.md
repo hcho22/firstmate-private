@@ -449,7 +449,9 @@ Fresh `failed` and `failed-suppressed` outcomes enter or advance the failure pro
 The auto-arm itself rechecks the healthy watcher predicate and retries a bounded number of times before reporting a genuine failure.
 
 The foreground arm legitimately follows a healthy watcher until its next wake.
-The hook catches HUP, TERM, and INT from host timeout or teardown.
+The hook catches HUP, TERM, and INT from host timeout or teardown while it waits on its arm or host.
+Once the hook begins a terminal commit it ignores all three, so a committed outcome, such as the attended alarm's final rewake, is always delivered.
+A HUP or TERM anywhere else ends the hook at once, and its open claim is superseded as any dead owner's is (`bin/fm-claude-stop-autoarm.sh` owns why).
 If the producing session no longer matches the lock's process identity and recorded session id, the hook records `session-ended` and exits 0 silently without creating a failure notice.
 The existing trusted-session ownership proof preserves that match across a verified same-session lock re-anchor.
 While that session remains current, interruptions use the ordinary failure progression, including its notice deduplication, attended-alarm limits, and the [attended exhaustion decision](#attended-fail-open).
