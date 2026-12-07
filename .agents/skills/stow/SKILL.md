@@ -223,6 +223,7 @@ A local skill exists only in this home, so offloading an entry out of `data/capt
 1. **Sweep the session for uncaptured durable knowledge.**
    Look for operational learnings, captain preferences expressed in passing, project-intrinsic facts, standing decisions, and undone next steps.
    Include what workers reported from harnesses that cannot reach a declared tier, because this session is their only capture path.
+   Include every correction of a worker's or firstmate's mistake this session delivered or received: record any not yet recorded and resolve every class `bin/fm-corrections.sh due` lists, under the `correction-checks` skill.
 2. **Route each finding using AGENTS.md's knowledge-routing table.**
    AGENTS.md section 6 is the source of truth for destinations.
    Do not re-derive or duplicate that mapping here.
