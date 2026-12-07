@@ -1897,20 +1897,32 @@ work_is_landed() {
   content_in_default
 }
 
+# Did the task leave a proposed check recipe in its task folder? Only then is
+# the landed probe below worth its forge and network calls.
+teardown_has_check_recipe_proposal() {
+  local task_dir
+  task_dir=$(fm_task_data_dir "$DATA" "$ID" 2>/dev/null) || return 1
+  [ -e "$task_dir/check-recipe.sh" ] || [ -L "$task_dir/check-recipe.sh" ]
+}
+
 # Has the task's committed work reached the project's default branch? A pushed
-# branch proves only that the work is safe, not that it landed. A local-only
-# task lands by a fast-forward of the local default branch (bin/fm-merge-local.sh);
-# any other task needs a merged PR holding its work or its content already in
-# the default branch or recorded base branch.
+# branch proves only that the work is safe, not that it landed, and a branch
+# still at its creation point (its oldest reflog entry) has no work of its own
+# to land. A local-only task lands by a fast-forward of the local default branch
+# (bin/fm-merge-local.sh); any other task needs a merged PR holding its work or
+# its content already in the default branch or recorded base branch.
 work_reached_default() {
-  local default branch
+  local default branch head created
+  branch=${TEARDOWN_WORKTREE_BRANCH_FOR_SAFETY:-}
+  [ -n "$branch" ] || branch=$(git -C "$WT" rev-parse --abbrev-ref HEAD 2>/dev/null) || return 1
+  head=$(git -C "$WT" rev-parse --verify HEAD 2>/dev/null) || return 1
+  created=$(git -C "$WT" reflog show --format=%H "refs/heads/$branch" -- 2>/dev/null | tail -1)
+  [ -n "$created" ] && [ "$head" != "$created" ] || return 1
   if [ "$MODE" = local-only ]; then
     default=$(default_branch) || return 1
     git -C "$WT" merge-base --is-ancestor HEAD "refs/heads/$default" 2>/dev/null
     return
   fi
-  branch=${TEARDOWN_WORKTREE_BRANCH_FOR_SAFETY:-}
-  [ -n "$branch" ] || branch=$(git -C "$WT" rev-parse --abbrev-ref HEAD 2>/dev/null) || return 1
   work_is_landed "$branch"
 }
 
@@ -4260,7 +4272,7 @@ fi
 # returning it on either backend path.
 if teardown_owns_worktree && [ -d "$WT" ] && [ "$FORCE" != "--force" ]; then
   validate_worktree_teardown_safety || exit 1
-  if [ "$KIND" = ship ] && work_reached_default; then
+  if [ "$KIND" = ship ] && teardown_has_check_recipe_proposal && work_reached_default; then
     TEARDOWN_WORK_REACHED_DEFAULT=1
   fi
 fi

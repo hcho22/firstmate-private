@@ -4999,6 +4999,51 @@ test_teardown_adopts_a_merged_local_only_check_recipe() {
   pass "teardown adopts a merged local-only ship's proposed check recipe"
 }
 
+# A ship that never committed anything has no change to land, so a proposal it
+# left must not replace the saved recipe, whichever way its mode lands work.
+test_teardown_adopts_no_check_recipe_from_a_zero_commit_ship() {
+  local mode case_dir rc
+  for mode in direct-PR local-only; do
+    rc=0
+    case_dir=$(make_case "check-recipe-zero-$mode")
+    write_meta "$case_dir" "$mode" ship
+    mkdir -p "$case_dir/data/project/task-x1"
+    printf '#!/bin/sh\necho saved\n' > "$case_dir/data/project/check-recipe.sh"
+    printf '#!/bin/sh\necho nothing\n' > "$case_dir/data/project/task-x1/check-recipe.sh"
+    run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+    expect_code 0 "$rc" "check-recipe-zero-$mode: teardown should succeed"
+    assert_grep "echo saved" "$case_dir/data/project/check-recipe.sh" \
+      "check-recipe-zero-$mode: a zero-commit ship's proposal replaced the project's saved recipe"
+    assert_present "$case_dir/data/project/task-x1/check-recipe.sh" \
+      "check-recipe-zero-$mode: a zero-commit ship's proposal was marked adopted"
+  done
+  pass "teardown adopts no check recipe from a ship with no commits of its own"
+}
+
+# Without a proposal there is nothing to adopt, so cleanup of pushed work asks
+# no forge whether it landed.
+test_teardown_without_a_check_recipe_proposal_asks_no_forge() {
+  local case_dir forge_cli rc=0
+  case_dir=$(make_case check-recipe-none)
+  write_meta "$case_dir" direct-PR ship
+  wt_commit_file "$case_dir" launch.txt "new launch"
+  git -C "$case_dir/wt" push -q origin fm/task-x1
+  git -C "$case_dir/project" fetch -q origin
+  for forge_cli in gh gh-axi; do
+    fm_shared_stub "$case_dir/fakebin" "$forge_cli" <<SH
+#!/usr/bin/env bash
+printf '%s %s\n' "$forge_cli" "\$*" >> "$case_dir/gh.log"
+exit 1
+SH
+  done
+  run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+  expect_code 0 "$rc" "check-recipe-none: teardown of pushed work should succeed"
+  [ ! -e "$case_dir/gh.log" ] || fail "check-recipe-none: teardown with no proposal asked gh: $(cat "$case_dir/gh.log")"
+  [ ! -e "$case_dir/data/project/check-recipe.sh" ] \
+    || fail "check-recipe-none: teardown with no proposal wrote a recipe"
+  pass "teardown without a check recipe proposal asks no forge whether the work landed"
+}
+
 # A forced cleanup discards work instead of landing it, so a recipe that work
 # needed must not replace the project's saved recipe.
 test_forced_teardown_adopts_no_check_recipe() {
@@ -7287,6 +7332,8 @@ fm_test_run_cases \
   test_teardown_adopts_a_landed_ship_check_recipe \
   test_teardown_adopts_no_check_recipe_from_a_pushed_unmerged_ship \
   test_teardown_adopts_a_merged_local_only_check_recipe \
+  test_teardown_adopts_no_check_recipe_from_a_zero_commit_ship \
+  test_teardown_without_a_check_recipe_proposal_asks_no_forge \
   test_forced_teardown_adopts_no_check_recipe \
   test_parked_own_run_is_aborted_before_teardown \
   test_parked_run_in_a_resolved_workspace_home_is_aborted \
