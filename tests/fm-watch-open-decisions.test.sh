@@ -10,12 +10,17 @@ TMP_ROOT=$(fm_test_tmproot fm-watch-open-decisions)
 export FM_HOME="$TMP_ROOT" FM_STATE_OVERRIDE="$TMP_ROOT/state"
 export FM_CONFIG_OVERRIDE="$TMP_ROOT/config"
 mkdir -p "$FM_STATE_OVERRIDE" "$FM_CONFIG_OVERRIDE"
-# shellcheck source=bin/fm-watch.sh
+# Production modules are independently linted canonical roots, so this test
+# stops source analysis at them (bin/fm-lint.sh).
+# shellcheck source=/dev/null
 . "$ROOT/bin/fm-watch.sh"
 
+# shellcheck disable=SC2034 # A watcher tunable its sourced functions read.
 FM_OPEN_DECISION_OVERDUE_SECS=100
+# shellcheck disable=SC2034 # A watcher tunable its sourced functions read.
 FM_OPEN_DECISION_BACKOFF_MAX_SECS=400
 
+# shellcheck disable=SC2153 # STATE and CONFIG are the sourced watcher's globals.
 reset_case() {
   rm -f -- "$STATE"/* "$STATE"/.[!.]* "$CONFIG"/*
   OPEN_DECISION_REMINDER=
@@ -125,6 +130,7 @@ test_wait_exemptions() {
   printf 'needs-decision [at=1000] [key=api]: choose\ncaptain-held [at=1050] [key=api]: transferred\n' > "$STATE/transferred.status"
   printf 'needs-decision [at=1000] [key=api]: choose\n' > "$STATE/backlog-held.status"
   # The watcher already delegates backlog ownership to this predicate.
+  # shellcheck disable=SC2329 # Overrides the predicate the sourced watcher calls.
   task_captain_call_open() { [ "$1" = backlog-held ]; }
   open_decision_reminder_tick 1200
   [ "$(count_wakes)" = 0 ] || fail "a declared wait or captain hold queued a reminder"
@@ -429,6 +435,7 @@ test_captain_hold_hung_read_is_bounded() {
   printf '#!/bin/sh\nexec sleep 30\n' > "$fake/fm-tasks-axi.sh"
   chmod +x "$fake/fm-tasks-axi.sh"
   SCRIPT_DIR=$fake
+  # shellcheck disable=SC2034 # The bound the sourced watcher reads.
   CAPTAIN_HOLD_DUE_READ_TIMEOUT_SECS=1
   start=$SECONDS
   captain_hold_due_tick 1794614400

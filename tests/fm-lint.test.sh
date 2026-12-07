@@ -170,7 +170,26 @@ done') || fail "$name failed on a locale-formatted EPOCHREALTIME"
     [ "$out" = "$(printf '1796210564099\n1796210564099\n1796210564099')" ] \
       || fail "$name misparsed EPOCHREALTIME: $out"
   done
-  pass "both millisecond clocks parse dot, comma, and Arabic decimal separators"
+  # Without EPOCHREALTIME (stock macOS Bash 3.2) the lint clock keeps
+  # millisecond precision through perl, and only a failing perl falls back to
+  # whole seconds.
+  helper=$(sed -n '/^fm_lint_now_ms() {$/,/^}$/p' "$LINT")
+  local tmp
+  tmp=$(fm_test_tmproot fm-lint-now-ms)
+  printf '#!/usr/bin/env bash\nprintf "1796210564123\\n"\n' > "$tmp/perl"
+  chmod +x "$tmp/perl"
+  out=$(FM_LINT_PERL_BIN="$tmp/perl" bash -c "$helper"'
+unset EPOCHREALTIME
+fm_lint_now_ms') || fail "fm_lint_now_ms failed without EPOCHREALTIME"
+  [ "$out" = 1796210564123 ] || fail "fm_lint_now_ms did not take perl's millisecond clock: $out"
+  out=$(FM_LINT_PERL_BIN=false bash -c "$helper"'
+unset EPOCHREALTIME
+fm_lint_now_ms') || fail "fm_lint_now_ms failed without perl"
+  case "$out" in
+    *000) ;;
+    *) fail "fm_lint_now_ms did not fall back to whole seconds without perl: $out" ;;
+  esac
+  pass "both millisecond clocks parse dot, comma, and Arabic decimal separators, and the lint clock keeps milliseconds without them"
 }
 
 test_help_reports_the_complete_interface() {
@@ -420,16 +439,40 @@ SH
   chmod +x "$fakebin/shellcheck"
 }
 
+# fm_lint_resident_readable: ps reports this test's own resident set, which is
+# what the resident watchdog reads where ulimit -v is unavailable.
+fm_lint_resident_readable() {
+  ps -A -o pid= -o ppid= -o rss= 2>/dev/null \
+    | awk -v me="$$" '$1 == me && $3 ~ /^[0-9]+$/ { found = 1 } END { exit !found }'
+}
+
 # fm_lint_bounds_supported: the platform pair the bounded per-root envelope
-# needs - a watchdog mechanism and an enforceable address-space limit. macOS
-# rejects ulimit -v, so bounded-mode tests run there only when this is true.
+# needs - a watchdog mechanism and an enforceable memory ceiling, either an
+# address-space limit or, where the host rejects ulimit -v (macOS), a readable
+# resident set.
 fm_lint_bounds_supported() {
   [ -r "$ROOT/bin/fm-timeout-lib.sh" ] || return 1
-  ( ulimit -v 65536 ) 2>/dev/null || return 1
   command -v perl >/dev/null 2>&1 \
     || command -v timeout >/dev/null 2>&1 \
     || command -v gtimeout >/dev/null 2>&1 || return 1
-  return 0
+  ( ulimit -v 65536 ) 2>/dev/null && return 0
+  fm_lint_resident_readable
+}
+
+# fm_lint_without_address_space <command...>: run the command where the
+# default address-space limit cannot be applied, as on macOS. A Linux host
+# gets there by lowering the hard limit below FM_LINT_ROOT_MEMORY_KIB's 12 GiB
+# default, which an unprivileged process cannot raise again; macOS rejects
+# ulimit -v outright. Returns 3 without running the command when the host can
+# still apply the default limit (a root-privileged run).
+fm_lint_without_address_space() {
+  (
+    ulimit -v 4194304 2>/dev/null || true
+    if ( ulimit -v 12582912 ) 2>/dev/null; then
+      exit 3
+    fi
+    "$@"
+  )
 }
 
 # fm_lint_stub_reactive_shellcheck <fakebin-dir>: a ShellCheck stub whose
@@ -437,11 +480,12 @@ fm_lint_bounds_supported() {
 # bounded-execution tests can mix a hang, a memory-limit death, and clean
 # roots in one run. A *blocker* root spawns a tracked child (pid written to
 # FM_TEST_CHILD_PID), records its own pid on FM_TEST_STUB_PID, and then blocks;
-# a *hoarder* root runs a perl allocator that grows to 512 MiB and fails only
-# when perl itself reports that the allocation was refused, forwarding perl's
-# own error and exiting with GHC's heap-exhaustion status 251, as ShellCheck
-# does when its runtime is refused memory; an allocation that succeeds falls
-# through like any other root.
+# a *hoarder* root runs a perl allocator that grows to 512 MiB and holds it for
+# two seconds, long enough for the resident watchdog's half-second samples to
+# see it, and fails only when perl itself reports that the allocation was
+# refused, forwarding perl's own error and exiting with GHC's heap-exhaustion
+# status 251, as ShellCheck does when its runtime is refused memory; an
+# allocation that succeeds falls through like any other root.
 # Anything else records its path on FM_TEST_STUB_LOG and exits cleanly.
 fm_lint_stub_reactive_shellcheck() {
   local fakebin=$1
@@ -461,7 +505,7 @@ case "$target" in
     ;;
   *hoarder*)
     alloc_rc=0
-    alloc_err=$(perl -e 'my $s = ""; for (1..512) { $s .= "x" x 1048576 }' 2>&1 >/dev/null) \
+    alloc_err=$(perl -e 'my $s = ""; for (1..512) { $s .= "x" x 1048576 } sleep 2' 2>&1 >/dev/null) \
       || alloc_rc=$?
     if [ "$alloc_rc" -ne 0 ]; then
       printf '%s\n' "$alloc_err" >&2
@@ -1942,52 +1986,81 @@ test_root_memory_limit_reports_a_named_death() {
     pass "SKIP (host cannot enforce the bounded envelope): memory-limit death check"
     return
   fi
-  local tmp fakebin stub_log telemetry roots_log out rc hoarder ok
+  local tmp fakebin stub_log telemetry roots_log out rc hoarder ok mech
   local sentinel_pid
   tmp=$(fm_test_tmproot fm-lint-bound-memory)
   fakebin=$(fm_fakebin "$tmp")
   fm_lint_stub_reactive_shellcheck "$fakebin"
   stub_log="$tmp/stub.log"
-  telemetry="$tmp/lint.tsv"
-  roots_log="$tmp/lint.roots.tsv"
   hoarder="$tmp/hoarder.sh"
   ok="$tmp/ok.sh"
   printf '#!/usr/bin/env bash\nexit 0\n' > "$hoarder"
   printf '#!/usr/bin/env bash\nexit 0\n' > "$ok"
 
-  # Control: with no memory limit the same allocator succeeds, so a memory
-  # death below can only come from the enforced cap.
+  # Control: under the default ceilings the same allocator succeeds, so a
+  # memory death below can only come from the lowered cap.
   rc=0
   out=$(PATH="$fakebin:$PATH" FM_LINT_JOBS=1 \
     FM_TEST_STUB_LOG="$stub_log" \
     "$LINT" --telemetry "$tmp/control.tsv" "$ok" "$hoarder" 2>&1) || rc=$?
-  [ "$rc" -eq 0 ] || fail "the allocator failed without any memory limit"$'\n'"$out"
-  grep -q $'^meta\tbounds_enforced\t0$' "$tmp/control.roots.tsv" \
-    || fail "the control run was not unbounded"
+  [ "$rc" -eq 0 ] || fail "the allocator failed under the default memory ceiling"$'\n'"$out"
+  grep -Eq $'^meta\troot_memory_mechanism\t(address-space|resident)$' "$tmp/control.roots.tsv" \
+    || fail "a default run did not apply a per-root memory ceiling"
   awk -F '\t' '$1 == "end" && $3 ~ /hoarder\.sh$/ && $10 == "ok" { found=1 } END { exit !found }' \
-    "$tmp/control.roots.tsv" || fail "the uncapped allocator root did not complete ok"
+    "$tmp/control.roots.tsv" || fail "the allocator root did not complete ok under the default ceiling"
 
-  # The hoarder stub allocates 512 MiB; under a 256 MiB address-space limit
-  # the allocator is refused and the run must name the root, not survive.
-  sleep 300 &
-  sentinel_pid=$!
-  rc=0
-  out=$(PATH="$fakebin:$PATH" FM_LINT_JOBS=1 \
-    FM_LINT_REQUIRE_BOUNDS=1 FM_LINT_ROOT_MEMORY_KIB=262144 \
-    FM_TEST_STUB_LOG="$stub_log" \
-    "$LINT" --telemetry "$telemetry" "$ok" "$hoarder" 2>&1) || rc=$?
-  [ "$rc" -ne 0 ] || fail "a root killed by its memory limit unexpectedly passed"
-  assert_contains "$out" "hoarder.sh" "the memory-limited root was not named"
-  assert_contains "$out" "reason=memory" "the memory-limit death was not classified as memory"
-  kill -0 "$sentinel_pid" 2>/dev/null \
-    || fail "the memory-limit kill took an unrelated sentinel process with it"
-  kill -KILL "$sentinel_pid" 2>/dev/null || true
-  wait "$sentinel_pid" 2>/dev/null || true
-  awk -F '\t' '$1 == "end" && $3 ~ /hoarder\.sh$/ && $10 == "memory" { found=1 } END { exit !found }' \
-    "$roots_log" || fail "the sidecar did not record the memory-limited root by name"
-  awk -F '\t' '$1 == "end" && $3 ~ /ok\.sh$/ && $10 == "ok" { found=1 } END { exit !found }' \
-    "$roots_log" || fail "the sidecar lost the clean root's record"
-  pass "a root refused by its enforced memory limit fails by name with a memory reason"
+  # The hoarder stub allocates 512 MiB under a 256 MiB ceiling: the host's own
+  # mechanism first, then the resident watchdog a host without an enforceable
+  # address-space limit takes, each with and without the required-bounds
+  # deadline envelope. Every run must name the root.
+  for mech in host resident; do
+    if [ "$mech" = resident ] && { ! fm_lint_resident_readable \
+      || ! fm_lint_without_address_space true; }; then
+      pass "SKIP (this host cannot drop its address-space limit): resident memory-limit death check"
+      continue
+    fi
+    for require in 1 0; do
+      telemetry="$tmp/$mech.$require.tsv"
+      roots_log="$tmp/$mech.$require.roots.tsv"
+      sleep 300 &
+      sentinel_pid=$!
+      rc=0
+      if [ "$mech" = resident ]; then
+        out=$(fm_lint_without_address_space env PATH="$fakebin:$PATH" FM_LINT_JOBS=1 \
+          FM_LINT_REQUIRE_BOUNDS="$require" FM_LINT_ROOT_RESIDENT_KIB=262144 \
+          FM_TEST_STUB_LOG="$stub_log" \
+          "$LINT" --telemetry "$telemetry" "$ok" "$hoarder" 2>&1) || rc=$?
+      else
+        out=$(PATH="$fakebin:$PATH" FM_LINT_JOBS=1 FM_LINT_REQUIRE_BOUNDS="$require" \
+          FM_LINT_ROOT_MEMORY_KIB=262144 FM_LINT_ROOT_RESIDENT_KIB=262144 \
+          FM_TEST_STUB_LOG="$stub_log" \
+          "$LINT" --telemetry "$telemetry" "$ok" "$hoarder" 2>&1) || rc=$?
+      fi
+      [ "$rc" -ne 0 ] || fail "a root killed by its $mech memory limit (require=$require) unexpectedly passed"
+      assert_contains "$out" "hoarder.sh" "the $mech memory-limited root (require=$require) was not named"
+      assert_contains "$out" "reason=memory" \
+        "the $mech memory-limit death (require=$require) was not classified as memory"
+      kill -0 "$sentinel_pid" 2>/dev/null \
+        || fail "the $mech memory-limit kill (require=$require) took an unrelated sentinel process with it"
+      kill -KILL "$sentinel_pid" 2>/dev/null || true
+      wait "$sentinel_pid" 2>/dev/null || true
+      awk -F '\t' '$1 == "end" && $3 ~ /hoarder\.sh$/ && $10 == "memory" { found=1 } END { exit !found }' \
+        "$roots_log" || fail "the sidecar did not record the $mech memory-limited root (require=$require) by name"
+      awk -F '\t' '$1 == "end" && $3 ~ /ok\.sh$/ && $10 == "ok" { found=1 } END { exit !found }' \
+        "$roots_log" || fail "the sidecar lost the clean root's record under the $mech limit (require=$require)"
+      grep -q $'^meta\tbounds_enforced\t'"$require"'$' "$roots_log" \
+        || fail "require=$require did not decide the deadline envelope"
+      if [ "$mech" = resident ]; then
+        grep -q $'^meta\troot_memory_mechanism\tresident$' "$roots_log" \
+          || fail "a host without an address-space limit did not take the resident watchdog"
+        grep -q $'^meta\troot_memory_limit_kib\t262144$' "$roots_log" \
+          || fail "the sidecar did not record the resident ceiling it applied"
+        assert_contains "$out" "exceeded the 262144 KiB limit" \
+          "the resident watchdog did not say which ceiling stopped the root"
+      fi
+    done
+  done
+  pass "a root over its enforced memory limit fails by name with a memory reason"
 }
 
 test_memory_failure_retries_without_external_sources() {
@@ -2048,11 +2121,14 @@ SH
     if [ "$mode" -eq 1 ]; then
       assert_grep $'meta\tbounds_enforced\t1' "$tmp/pass.$mode.roots.tsv" \
         "the bounded fallback did not enforce bounds"
-      case "$rss_kib" in ''|*[!0-9]*) fail "the fallback attempts lost per-root RSS reporting: $rss_kib" ;; esac
     else
       assert_grep $'meta\tbounds_enforced\t0' "$tmp/pass.$mode.roots.tsv" \
-        "the unbounded fallback unexpectedly enforced bounds"
-      [ "$rss_kib" = unavailable ] || fail "the unbounded fallback unexpectedly reported RSS: $rss_kib"
+        "a run without FM_LINT_REQUIRE_BOUNDS added the deadline watchdog"
+    fi
+    # Required or not, every run takes a memory ceiling where the host has
+    # one, so both attempts keep their per-root RSS record.
+    if [ -x /usr/bin/time ] && fm_lint_bounds_supported; then
+      case "$rss_kib" in ''|*[!0-9]*) fail "the fallback attempts lost per-root RSS reporting: $rss_kib" ;; esac
     fi
   done
 
@@ -2246,7 +2322,7 @@ SH
 }
 
 test_require_bounds_refuses_when_enforcement_is_missing() {
-  local tmp fakebin stub_log fixture out rc lone_dir
+  local tmp fakebin stub_log fixture out rc lone_dir blind_ps
   tmp=$(fm_test_tmproot fm-lint-require-bounds)
   fakebin=$(fm_fakebin "$tmp")
   fm_lint_stub_shellcheck "$fakebin" "$tmp/stub.log"
@@ -2269,26 +2345,55 @@ test_require_bounds_refuses_when_enforcement_is_missing() {
   [ ! -s "$stub_log" ] \
     || fail "a watchdog-refused run still invoked ShellCheck"
 
-  if ( ulimit -v 65536 ) 2>/dev/null; then
-    # The host accepts the memory limit, so a required-bounds run proceeds and
-    # still lints the root.
+  # Without REQUIRE_BOUNDS the deadline watchdog is not used, so the same
+  # copy still lints under its memory ceiling.
+  rc=0
+  out=$(PATH="$fakebin:$PATH" "$lone_dir/fm-lint.sh" "$fixture" 2>&1) || rc=$?
+  [ "$rc" -eq 0 ] || fail "a watchdog-less local run was refused"$'\n'"$out"
+  [ -s "$stub_log" ] || fail "a watchdog-less local run never invoked ShellCheck"
+  : > "$stub_log"
+
+  if fm_lint_bounds_supported; then
+    # The host can enforce a memory ceiling, so a required-bounds run
+    # proceeds and still lints the root.
     rc=0
     out=$(PATH="$fakebin:$PATH" FM_LINT_REQUIRE_BOUNDS=1 \
       "$LINT" "$fixture" 2>&1) || rc=$?
     [ "$rc" -eq 0 ] || fail "an enforceable bounded run was refused"$'\n'"$out"
     [ -s "$stub_log" ] || fail "an enforceable bounded run never invoked ShellCheck"
-  else
-    # The host rejects the address-space limit outright (macOS), so the run
-    # must refuse by name rather than lint uncapped.
+    : > "$stub_log"
+  fi
+
+  # Where neither memory mechanism works - no address-space limit and a ps
+  # that cannot report resident memory - the run must refuse by name rather
+  # than lint uncapped.
+  if fm_lint_without_address_space true; then
+    blind_ps="$tmp/blind-ps"
+    mkdir -p "$blind_ps"
+    printf '#!/usr/bin/env bash\nexit 0\n' > "$blind_ps/ps"
+    chmod +x "$blind_ps/ps"
     rc=0
-    out=$(PATH="$fakebin:$PATH" FM_LINT_REQUIRE_BOUNDS=1 \
-      "$LINT" "$fixture" 2>&1) || rc=$?
+    out=$(fm_lint_without_address_space env PATH="$blind_ps:$fakebin:$PATH" \
+      FM_LINT_REQUIRE_BOUNDS=1 "$LINT" "$fixture" 2>&1) || rc=$?
     [ "$rc" -eq 2 ] || fail "an unenforceable memory limit under REQUIRE_BOUNDS exited $rc, expected 2"
     assert_contains "$out" "FM_LINT_ROOT_MEMORY_KIB" \
-      "the refusal did not name the unenforceable memory limit"
+      "the refusal did not name the unenforceable address-space limit"
+    assert_contains "$out" "FM_LINT_ROOT_RESIDENT_KIB" \
+      "the refusal did not name the unenforceable resident limit"
     assert_contains "$out" "refusing to lint uncapped" "the refusal did not explain itself"
     [ ! -s "$stub_log" ] \
       || fail "a bound-refused run still invoked ShellCheck"
+    # A local run on the same host warns and lints without a ceiling rather
+    # than refusing.
+    rc=0
+    out=$(fm_lint_without_address_space env PATH="$blind_ps:$fakebin:$PATH" \
+      "$LINT" "$fixture" 2>&1) || rc=$?
+    [ "$rc" -eq 0 ] || fail "a local run without any memory ceiling was refused"$'\n'"$out"
+    assert_contains "$out" "linting without a memory ceiling" \
+      "the local run did not report the ceiling it skipped"
+    [ -s "$stub_log" ] || fail "a ceiling-less local run never invoked ShellCheck"
+  else
+    pass "SKIP (this host cannot drop its address-space limit): unenforceable memory-ceiling refusal"
   fi
   pass "FM_LINT_REQUIRE_BOUNDS refuses missing enforcement and proceeds when enforceable"
 }
@@ -2298,8 +2403,8 @@ test_pinned_shellcheck_memory_limit() {
     pass "SKIP (ShellCheck $REQUIRED not resolved): pinned memory-envelope check"
     return
   fi
-  if ! fm_lint_bounds_supported; then
-    pass "SKIP (host cannot enforce the bounded envelope): pinned memory-envelope check"
+  if ! fm_lint_bounds_supported || ! ( ulimit -v 65536 ) 2>/dev/null; then
+    pass "SKIP (host cannot enforce an address-space limit): pinned memory-envelope check"
     return
   fi
   local tmp telemetry roots_log out rc fixture
@@ -2320,6 +2425,8 @@ test_pinned_shellcheck_memory_limit() {
     || fail "the sidecar did not record enforced bounds"
   grep -q $'^meta\troot_memory_limit_kib\t12582912$' "$roots_log" \
     || fail "the sidecar did not record the applied memory limit"
+  grep -q $'^meta\troot_memory_mechanism\taddress-space$' "$roots_log" \
+    || fail "a host that enforces ulimit -v did not keep the address-space limit"
   awk -F '\t' '$1 == "end" && $3 ~ /small\.sh$/ && $10 == "ok" { found=1 } END { exit !found }' \
     "$roots_log" || fail "the pinned root did not complete ok under the memory limit"
 
@@ -2336,6 +2443,59 @@ test_pinned_shellcheck_memory_limit() {
   awk -F '\t' '$1 == "end" && $3 ~ /small\.sh$/ && $10 != "ok" && $10 != "findings" { found=1 } END { exit !found }' \
     "$tmp/tiny.roots.tsv" || fail "the over-limit pinned root was not recorded as an abnormal end"$'\n'"$out"
   pass "the pinned ShellCheck both respects and survives under the memory envelope"
+}
+
+test_pinned_shellcheck_resident_limit() {
+  if ! pinned_ready; then
+    pass "SKIP (ShellCheck $REQUIRED not resolved): pinned resident-ceiling check"
+    return
+  fi
+  if ! fm_lint_resident_readable || ! fm_lint_without_address_space true; then
+    pass "SKIP (this host cannot drop its address-space limit): pinned resident-ceiling check"
+    return
+  fi
+  local tmp out rc small heavy i
+  tmp=$(fm_test_tmproot fm-lint-pinned-resident)
+  small="$tmp/small.sh"
+  heavy="$tmp/heavy.sh"
+  printf '#!/usr/bin/env bash\nprintf ok\n' > "$small"
+  # A thousand small functions keep the real analysis running for seconds and
+  # growing well past 64 MiB resident, so the half-second samples see it.
+  {
+    printf '#!/usr/bin/env bash\n'
+    i=0
+    while [ "$i" -lt 1000 ]; do
+      # shellcheck disable=SC2016 # The fixture's own parameters stay unexpanded.
+      printf 'fn_%d() {\n  local v="$1"\n  [ -n "$v" ] && printf "%%s\\n" "$v"\n}\n' "$i"
+      i=$((i + 1))
+    done
+    printf 'fn_0 x\n'
+  } > "$heavy"
+
+  # The pinned ShellCheck lints a small root under the default resident
+  # ceiling: the watchdog leaves a normal root alone.
+  rc=0
+  out=$(fm_lint_without_address_space env FM_LINT_REQUIRE_BOUNDS=1 \
+    "$LINT" --telemetry "$tmp/small.tsv" "$small" 2>&1) || rc=$?
+  [ "$rc" -eq 0 ] || fail "pinned ShellCheck did not lint under the default resident ceiling"$'\n'"$out"
+  grep -q $'^meta\troot_memory_mechanism\tresident$' "$tmp/small.roots.tsv" \
+    || fail "a host without an address-space limit did not take the resident watchdog"
+  grep -q $'^meta\troot_memory_limit_kib\t8388608$' "$tmp/small.roots.tsv" \
+    || fail "the sidecar did not record the default resident ceiling"
+  awk -F '\t' '$1 == "end" && $3 ~ /small\.sh$/ && $10 == "ok" { found=1 } END { exit !found }' \
+    "$tmp/small.roots.tsv" || fail "the small pinned root did not complete ok under the resident ceiling"
+
+  # The real analysis of the heavy root outgrows a 64 MiB ceiling: both the
+  # source-following attempt and its retry are stopped and named.
+  rc=0
+  out=$(fm_lint_without_address_space env FM_LINT_REQUIRE_BOUNDS=1 FM_LINT_ROOT_RESIDENT_KIB=65536 \
+    "$LINT" --telemetry "$tmp/heavy.tsv" "$heavy" 2>&1) || rc=$?
+  [ "$rc" -ne 0 ] || fail "pinned ShellCheck ignored a 64 MiB resident ceiling"
+  assert_contains "$out" "heavy.sh" "the resident-bound pinned root was not named"
+  assert_contains "$out" "exceeded the 65536 KiB limit" "the resident watchdog did not report its stop"
+  awk -F '\t' '$1 == "end" && $3 ~ /heavy\.sh$/ && $10 == "memory" { found=1 } END { exit !found }' \
+    "$tmp/heavy.roots.tsv" || fail "the over-ceiling pinned root was not recorded as a memory stop"$'\n'"$out"
+  pass "the pinned ShellCheck both runs under and is stopped by the resident ceiling"
 }
 
 test_sidecar_result_exit_reflects_final_status() {
@@ -2402,13 +2562,22 @@ test_roots_sidecar_records_per_root_lifecycle() {
   grep -q $'^format\tfm-lint-roots-v1$' "$roots_log" \
     || fail "the sidecar is missing its format header"
   grep -q $'^meta\tbounds_enforced\t0$' "$roots_log" \
-    || fail "the sidecar did not record the unenforced bounds state"
+    || fail "the sidecar did not record the unenforced deadline envelope"
   grep -q $'^meta\ttiming_mechanism\tnone$' "$roots_log" \
     || fail "the sidecar did not record the timing mechanism"
   grep -q $'^meta\troot_deadline_seconds\tunbounded$' "$roots_log" \
     || fail "the sidecar did not record the unbounded deadline state"
-  grep -q $'^meta\troot_memory_limit_kib\tunbounded$' "$roots_log" \
-    || fail "the sidecar did not record the unbounded memory state"
+  if ( ulimit -v 65536 ) 2>/dev/null; then
+    assert_grep $'meta\troot_memory_mechanism\taddress-space' "$roots_log" \
+      "the sidecar did not record the address-space mechanism"
+    assert_grep $'meta\troot_memory_limit_kib\t12582912' "$roots_log" \
+      "the sidecar did not record the default address-space ceiling"
+  elif fm_lint_resident_readable; then
+    assert_grep $'meta\troot_memory_mechanism\tresident' "$roots_log" \
+      "the sidecar did not record the resident mechanism"
+    assert_grep $'meta\troot_memory_limit_kib\t8388608' "$roots_log" \
+      "the sidecar did not record the default resident ceiling"
+  fi
   grep -q $'^meta\troots_completed\t3$' "$roots_log" \
     || fail "the sidecar did not count three completed roots"
   [ "$(grep -c '^begin' "$roots_log")" -eq 3 ] \
@@ -2520,6 +2689,7 @@ test_memory_evidence_outranks_findings_and_signal_reasons
 test_source_excerpt_with_oom_text_stays_findings
 test_require_bounds_refuses_when_enforcement_is_missing
 test_pinned_shellcheck_memory_limit
+test_pinned_shellcheck_resident_limit
 test_sidecar_result_exit_reflects_final_status
 test_roots_sidecar_records_per_root_lifecycle
 test_seeded_module_boundary_parity
