@@ -26,6 +26,7 @@ Herdr provides the terminal session while Treehouse continues to provide task wo
 | What task metadata records for a Herdr endpoint | [Endpoint metadata](#endpoint-metadata) |
 | How text and keys reach a worker and how delivery is confirmed | [Current transport behavior](#current-transport-behavior) and [Composer and injection safety](#composer-and-injection-safety) |
 | What happens after a Herdr server restart and how liveness is judged | [Restart and liveness behavior](#restart-and-liveness-behavior) |
+| Restore a Claude primary and monitoring after Linux boots | [Opt-in primary startup after boot](#opt-in-primary-startup-after-boot) |
 | Keeping Firstmate from starting a server a service manager owns | [Externally managed servers](#externally-managed-servers) |
 | How blocked transitions arrive and what happens without protocol 16 | [Push events and polling fallback](#push-events-and-polling-fallback) |
 | Where the away daemon runs and how it stops | [Away-mode supervisor support](#away-mode-supervisor-support) |
@@ -297,11 +298,9 @@ Ordering failure never fails the task spawn.
 Firstmate does not retry, adopt, reuse, close, delete, or rename anything in response to an unavailable method, lock contention, ambiguous socket, lost response, failed move, or verification mismatch.
 The worker remains on the ordinary flat or Herdr-current-order path.
 
-A projected spawn holds the session presentation lock from its create, order, and restart binding through launch handoff, except while `treehouse get` runs in the new pane.
-The get's duration scales with the host, so the lock is released before it and waited for again, for up to `FM_TREEHOUSE_GET_MAX_SECS`, once the get settles or the launch aborts before then; until then teardowns, pane closes, and other spawns on the session proceed.
-A refused get therefore still removes its projection under the lock.
+A projected spawn holds the session presentation lock only across its create, order, and restart binding (see [Restart recovery](#restart-recovery) below for the release point), so the lock is never held while `treehouse get` runs in the new pane, and teardowns, pane closes, and other spawns on the session proceed meanwhile.
+A launch that aborts after its projection, a refused get included, takes the lock again with its usual bounded attempt before the exact projection cleanup, and leaves the task pane and journal in place with a warning when it cannot.
 Its attempt journal is retired once the exact task pane, the seeded pane, and the workspace are all confirmed gone; a seeded pane the create already pruned answers not-found and counts as gone.
-A lock still busy at that bound after the get refuses the launch, naming its holder, and abort cleanup then makes its usual bounded attempt before the exact projection cleanup, leaving the task pane and journal in place with a warning when it cannot.
 The project's own Treehouse lock is not released: it stays held across the get, so a spawn or slot return for that same project is still refused meanwhile ([Environment variables](configuration.md#environment-variables) owns the get wait).
 
 ### Cleanup and focus safety
@@ -384,8 +383,10 @@ The lease outlives the pane: teardown closes the exact pane before it returns th
 An aborted spawn returns the lease only when Herdr confirms the task pane gone and the copy holds no uncommitted work; otherwise it names the `treehouse return --force` command.
 
 Recovery is deliberately conservative and presentation-only.
+A control-plane Herdr reclaim uses the flat container shape rather than presentation projection: projection is presentation-only and never endpoint or ownership authority, and flat is the documented fallback for recoveries that cannot bind exactly.
 An existing journal suppresses another projected create.
 Before any recovery mutation, Firstmate holds both the task spawn lock and the named-session presentation lock.
+The presentation lock covers the projected layout mutation only and is released before worktree allocation, the remaining spawn setup, and agent launch.
 That presentation lock lives in a namespace private to the OS account, so another account on the same host running its own Firstmate on Herdr cannot block this account's spawn, recovery, or teardown.
 A namespace at this account's name that another account owns, or that is not mode 700, is still refused and is never adopted, chowned, or removed.
 
@@ -665,7 +666,7 @@ Workspace and tab ids support verification and cleanup but are not inferred from
 ### Named server and session routing
 
 The adapter starts and polls a named server before workspace, tab, pane, or agent calls.
-Every Herdr invocation goes through `fm_backend_herdr_cli`, which sets the environment and passes an explicit trailing `--session <name>`.
+Every session-scoped Herdr invocation sets the environment and passes an explicit trailing `--session <name>`; all but the server launch go through `fm_backend_herdr_cli`.
 An environment variable alone is not reliable when another Herdr server is running.
 
 When the selected named server is not running, the adapter launches it without the launcher's Firstmate home and directory overrides, harness identity markers, supervision-model override, or Firstmate's internal handoff settings, from the environment [Runtime backend](configuration.md#runtime-backend-configbackend--fm_backend) describes.
@@ -758,7 +759,7 @@ A missed native transition falls through to the composer verdict rather than rep
 
 `pane read --lines N` can return empty output when N is below the viewport height.
 The capture owner requests at least 200 lines from Herdr and trims locally to the caller's bound.
-This generous floor is required for the small bounded reads that remain: peek and watch tails, the rendered busy-footer read, and the shared steering-inbox pending-line read.
+This generous floor is required for the small bounded reads that remain: peek and watch tails, the rendered busy-footer read, and the shared steering-inbox pending-line and busy-check reads.
 The adapter's own composer reads are exempt because they read the visible viewport instead, which takes no line count (see [Claude composer proof](#claude-composer-proof)).
 
 ### Native idle state
@@ -813,9 +814,30 @@ No Herdr-specific copy of that protocol exists.
 
 ## Restart and liveness behavior
 
+### Opt-in primary startup after boot
+
+A Linux home can opt in to starting its Claude Code primary in a named Herdr session after boot.
+The home must pass the shared [primary scope check](turnend-guard.md#primary-scope) and explicitly select `herdr` in `config/backend`.
+Use the same user account that runs the home interactively, with Claude Code signed in, the project's native hooks enabled, and `claude`, `herdr`, `jq`, and `flock` available to the service.
+
+Install a private executable copy of the launcher in the home and configure a user oneshot service to call that copy with the absolute Firstmate home and the Herdr session name.
+The [launcher header](../bin/fm-primary-boot.sh) gives the install path, arguments, and service settings.
+For unattended startup, enable the service for boot and ensure the user service manager starts without an interactive login.
+
+The launcher stands down successfully when the home's session lock names a live harness or another boot activation is already running, and refuses an unclassifiable lock.
+It follows the [server ownership rules below](#externally-managed-servers) and records the boot's attempt before creating a fresh `firstmate-boot` workspace.
+That record blocks another launch in the same boot, including after an ambiguous workspace response.
+The launcher leaves existing panes and workspaces in place.
+
+Claude acquires the home lock through the normal [SessionStart hook](sessionstart-nudge.md#claude) and uses the startup digest to reconcile recorded work.
+The normal [Stop hook](watcher-continuity.md#claude-stop-hook) arms monitoring, including registered checks.
+A new launch reports `ready` only after it observes a live primary and a watcher that passes the [strict health check](turnend-guard.md#strict-watcher-check-at-the-turn-boundary).
+If readiness times out, inspect the service output, the `attempt` record beside the installed launcher, and the primary pane before authorizing another attempt.
+The focused [boot regression](../tests/fm-primary-boot.test.sh) exercises the launcher with a stubbed Herdr boundary, including duplicate-activation protection and watcher handoff during readiness.
+
 ### Externally managed servers
 
-By default Firstmate starts a session's Herdr server itself, headless, whenever an operation finds it not running.
+By default Firstmate starts a session's Herdr server itself, headless and as the leader of its own session as Herdr's saved SSH machines require, whenever an operation finds it not running.
 That is wrong when a service manager, such as a systemd user unit, owns the server.
 During a unit restart or a `server live-handoff`, `status` can briefly report not running, and a server Firstmate started would race the owner and split panes across two servers.
 
@@ -921,6 +943,8 @@ The Herdr adapter subscribes before reconciling current levels, buffers edges du
 
 The watcher maps the pane back to the task and skips these:
 
+- With `config/orphan-terminal-alarms` set, leftover endpoints that no surviving task record owns, such as a retired task's window.
+  The edge is only logged, because there is no worker to recover; see [configuration](configuration.md#orphan-terminal-alarms-configorphan-terminal-alarms).
 - Secondmate endpoints.
 - Declared `paused:` waits, because the worker's declared wait already accounts for its quiet.
   It is left to the watcher's own bounded pause cadence.

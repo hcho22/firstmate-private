@@ -2237,6 +2237,105 @@ test_forced_secondmate_child_scout_nested_clone_returns_clean() {
   pass "a forced secondmate teardown returns a child scout copy with a nested clone clean"
 }
 
+# Return succeeds (via the clean-fd behavior); `destroy <slot> --yes` calls are
+# logged instead of actually removing anything, so a case can assert on the
+# exact invocation and control its exit code with FM_TEST_DESTROY_EXIT.
+add_treehouse_log_destroy() {
+  local case_dir=$1
+  # The case's base treehouse is a link to a read-only shared stub; replace
+  # the link rather than writing through it.
+  rm -f "$case_dir/fakebin/treehouse"
+  cat > "$case_dir/fakebin/treehouse" <<SH
+#!/usr/bin/env bash
+if [ "\${1:-}" = return ]; then
+  shift
+  wt=
+  for a in "\$@"; do
+    case "\$a" in
+      --force) ;;
+      *) wt=\$a ;;
+    esac
+  done
+  if [ -n "\$wt" ]; then
+    git -C "\$wt" clean -fdq || true
+  fi
+  exit 0
+fi
+if [ "\${1:-}" = destroy ]; then
+  shift
+  printf 'destroy %s\n' "\$*" >> "$case_dir/treehouse-destroy.log"
+  exit "\${FM_TEST_DESTROY_EXIT:-0}"
+fi
+exit 0
+SH
+  chmod +x "$case_dir/fakebin/treehouse"
+}
+
+test_returned_pool_slot_is_destroyed_when_opted_in() {
+  local case_dir wt rc
+  case_dir=$(make_case pool-slot-destroyed)
+  wt=$(move_case_to_pool_slot "$case_dir" 5)
+  write_meta "$case_dir" no-mistakes scout "$wt"
+  prepare_scout_teardown "$case_dir"
+  add_treehouse_log_destroy "$case_dir"
+  : > "$case_dir/config/reclaim-pool-slots"
+
+  set +e
+  FM_HOME="$case_dir" run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr"
+  rc=$?
+  set -e
+
+  expect_code 0 "$rc" "pool-slot-destroyed: a cleanly returned slot's teardown should succeed"
+  assert_present "$case_dir/treehouse-destroy.log" "pool-slot-destroyed: destroy was never invoked"
+  assert_grep "destroy $wt --yes" "$case_dir/treehouse-destroy.log" \
+    "pool-slot-destroyed: destroy did not target the returned slot"
+  assert_no_grep "include-" "$case_dir/treehouse-destroy.log" \
+    "pool-slot-destroyed: destroy must stay safe-by-default, never pass an --include-* override"
+  pass "config/reclaim-pool-slots opts a home into destroying a cleanly returned pool slot"
+}
+
+test_unmerged_pool_slot_is_kept_after_destroy_skip() {
+  local case_dir wt rc
+  case_dir=$(make_case pool-slot-kept)
+  wt=$(move_case_to_pool_slot "$case_dir" 6)
+  write_meta "$case_dir" no-mistakes scout "$wt"
+  prepare_scout_teardown "$case_dir"
+  add_treehouse_log_destroy "$case_dir"
+  : > "$case_dir/config/reclaim-pool-slots"
+
+  set +e
+  FM_HOME="$case_dir" FM_TEST_DESTROY_EXIT=1 run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr"
+  rc=$?
+  set -e
+
+  expect_code 0 "$rc" "pool-slot-kept: a destroy skip must not fail an otherwise-successful teardown"
+  assert_present "$wt" "pool-slot-kept: the kept slot's worktree should still exist"
+  assert_grep "destroy $wt --yes" "$case_dir/treehouse-destroy.log" \
+    "pool-slot-kept: destroy was never attempted"
+  assert_grep "slot not removed" "$case_dir/stderr" \
+    "pool-slot-kept: no warning was printed for the skipped destroy"
+  pass "an opted-in destroy that skips a dirty or unmerged slot only warns, never fails teardown"
+}
+
+test_pool_slot_is_kept_by_default_without_opt_in() {
+  local case_dir wt rc
+  case_dir=$(make_case pool-slot-keep-flag)
+  wt=$(move_case_to_pool_slot "$case_dir" 7)
+  write_meta "$case_dir" no-mistakes scout "$wt"
+  prepare_scout_teardown "$case_dir"
+  add_treehouse_log_destroy "$case_dir"
+
+  set +e
+  FM_HOME="$case_dir" run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr"
+  rc=$?
+  set -e
+
+  expect_code 0 "$rc" "pool-slot-keep-flag: teardown should still succeed"
+  assert_absent "$case_dir/treehouse-destroy.log" \
+    "pool-slot-keep-flag: destroy ran without the config/reclaim-pool-slots opt-in"
+  pass "an unconfigured home never destroys a returned pool slot (opt-in required)"
+}
+
 # Return succeeds but leaves no readable worktree behind to verify.
 add_treehouse_that_removes_copy() {
   local case_dir=$1
@@ -2290,6 +2389,42 @@ test_forced_secondmate_dirty_child_return_warns_and_completes() {
   assert_absent "$case_dir/state/task-x1.meta" "secondmate-child-dirty-return: task record was not removed"
   assert_absent "$home" "secondmate-child-dirty-return: secondmate home was not removed"
   pass "a forced secondmate teardown warns about a dirty child return and still completes"
+}
+
+test_secondmate_teardown_removes_its_pool_root_and_leaves_a_sibling() {
+  local case_dir home sibling pool_root sibling_root rc
+  case_dir=$(make_case secondmate-pool-root)
+  write_meta "$case_dir" local-only secondmate
+  home="$case_dir/secondmate-home"
+  sibling="$case_dir/sibling-home"
+  mkdir -p "$home/state" "$home/data" "$home/config" "$home/projects" \
+    "$sibling/state" "$sibling/data" "$sibling/config" "$sibling/projects"
+  printf '%s\n' task-x1 > "$home/.fm-secondmate-home"
+  printf '%s\n' sibling-x > "$sibling/.fm-secondmate-home"
+  printf 'schema=fm-secondmate-parent.v1\nroute=local\nparent_home=%s\n' \
+    "$case_dir" > "$home/.fm-secondmate-parent"
+  printf 'schema=fm-secondmate-parent.v1\nroute=local\nparent_home=%s\n' \
+    "$case_dir" > "$sibling/.fm-secondmate-parent"
+  printf '%s\n' "home=$home" >> "$case_dir/state/task-x1.meta"
+  pool_root=$(FM_HOME="$home" /bin/bash -c '. "$1" && fm_treehouse_spawn_root "$2"' \
+    _ "$ROOT/bin/fm-wake-lib.sh" "$home")
+  sibling_root=$(FM_HOME="$sibling" /bin/bash -c '. "$1" && fm_treehouse_spawn_root "$2"' \
+    _ "$ROOT/bin/fm-wake-lib.sh" "$sibling")
+  [ -n "$pool_root" ] || fail "secondmate-pool-root: spawn root for the home under teardown was empty"
+  [ -n "$sibling_root" ] || fail "secondmate-pool-root: spawn root for the sibling home was empty"
+  [ "$pool_root" != "$sibling_root" ] || fail "secondmate-pool-root: sibling home shared the teardown home's pool root"
+  mkdir -p "$pool_root" "$sibling_root"
+  printf 'drop\n' > "$pool_root/marker"
+  printf 'keep\n' > "$sibling_root/marker"
+
+  rc=0
+  run_teardown "$case_dir" --force > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+
+  expect_code 0 "$rc" "secondmate-pool-root: forced secondmate teardown should succeed: $(cat "$case_dir/stderr")"
+  assert_absent "$home" "secondmate-pool-root: secondmate home was not removed"
+  assert_absent "$pool_root" "secondmate-pool-root: per-home pool root survived teardown"
+  assert_present "$sibling_root/marker" "secondmate-pool-root: sibling home's pool root was removed"
+  pass "secondmate teardown removes that home's pool root and leaves a sibling's untouched"
 }
 
 test_return_that_removes_copy_warns_cannot_verify() {
@@ -3208,7 +3343,8 @@ test_secondmate_pr_registration_publishes_ready_line() {
   write_meta "$case_dir" no-mistakes ship
   wt_commit_file "$case_dir" feature.txt hello "add feature"
   add_gh_pr_merged_for_head "$case_dir" "$(git -C "$case_dir/wt" rev-parse HEAD)"
-  FM_ROOT_OVERRIDE="$ROOT" FM_STATE_OVERRIDE="$case_dir/state" \
+  FM_ROOT_OVERRIDE="$ROOT" FM_HOME="$case_dir" FM_STATE_OVERRIDE="$case_dir/state" \
+    FM_DATA_OVERRIDE="$case_dir/data" \
     PATH="$case_dir/fakebin:$PATH" "$PR_CHECK" task-x1 "$url" >/dev/null 2> "$case_dir/pr-check.err" \
     || fail "main-pr-ready: fm-pr-check failed"
   ! grep -q '^actionable:' "$case_dir/pr-check.err" \
@@ -6926,6 +7062,25 @@ SH
 . "$(dirname "${BASH_SOURCE[0]}")/case-lanes-helpers.sh"
 fm_test_run_cases \
   test_teardown_preserves_opencode_busy_plugin_on_pool_return \
+  test_hidden_untracked_work_refuses_before_return \
+  test_content_fallback_git_capability_boundary \
+  test_work_written_at_reap_boundary_is_preserved \
+  test_status_archive_opt_in \
+  test_record_hygiene_archive_survives_status_archive_prune \
+  test_record_export_config_absent_never_reads_the_exporter \
+  test_record_export_unopted_symlinked_config_does_not_block_teardown \
+  test_record_export_archives_before_teardown_or_preserves_sources_on_failure \
+  test_record_export_captures_forced_secondmate_sub_state \
+  test_record_export_waits_for_endpoint_quiescence_before_archiving \
+  test_status_archive_nested_secondmate_children \
+  test_status_archive_joins_the_task_data_folder \
+  test_status_archive_missing_status_noop \
+  test_status_archive_reuse_and_retention \
+  test_status_archive_unsafe_paths_refuse \
+  test_status_archive_failed_publish_preserves_presentation \
+  test_status_archive_cursor_failure_retries_without_duplicate \
+  test_status_archive_publish_and_cold_log_stay_inert \
+  test_status_archive_pruning_failure_warns_and_completes \
   test_missing_startup_source_refuses_before_cleanup \
   test_unreadable_startup_source_refuses_before_cleanup \
   test_missing_adapter_sibling_refuses_before_cleanup \
@@ -6939,10 +7094,24 @@ fm_test_run_cases \
   test_teardown_manual_backend_leaves_the_backlog_to_the_operator \
   test_local_only_truly_unpushed_refuses \
   test_local_only_merged_to_local_main_allows \
+  test_teardown_leaves_the_merge_cleanup_request_to_its_cleanup \
+  test_landed_on_other_origin_branch_with_stale_refs_allows \
+  test_refresh_failure_does_not_read_as_landed \
+  test_refreshed_refs_still_refuse_unreachable_commits \
+  test_uncommitted_work_refuses_even_when_commits_landed \
+  test_edit_saved_during_refresh_refuses \
+  test_no_remote_project_refuses_without_fetching \
+  test_refresh_never_prunes_a_dropped_branch \
+  test_reachable_work_needs_no_fetch \
+  test_hung_fetch_is_bounded_and_refuses \
+  test_gate_remote_is_not_refreshed_into_landed \
   test_no_mistakes_origin_remote_allows \
   test_no_mistakes_truly_unpushed_refuses \
+  test_no_mistakes_mirror_only_branch_refuses \
   test_local_only_force_overrides_unpushed \
   test_secondmate_pr_registration_publishes_ready_line \
+  test_secondmate_pr_ready_line_waits_for_green_when_opted_in \
+  test_secondmate_pr_ready_line_follows_green_report_with_trailing_text \
   test_secondmate_home_teardown_delivers_final_line_or_refuses \
   test_teardown_missing_busy_sidecar_completes \
   test_teardown_retires_polytoken_wiring_on_pool_return \
@@ -6961,6 +7130,8 @@ fm_test_run_cases \
   test_herdr_projection_teardown_retires_journal_only_after_confirmed_close \
   test_herdr_projection_teardown_retains_journal_when_close_unconfirmed \
   test_herdr_projection_teardown_surfaces_restore_failure_without_blocking_cleanup \
+  test_herdr_projection_teardown_closes_pane_before_returning_its_copy \
+  test_herdr_projection_teardown_refused_close_preserves_task_and_copy \
   test_teardown_retires_task_watcher_markers_and_orphan_journal \
   test_teardown_retains_journal_bound_to_another_pane \
   test_teardown_retires_v1_journal_when_projected_workspace_gone \
@@ -6970,9 +7141,11 @@ fm_test_run_cases \
   test_squash_merged_pr_allows_when_head_ancestor_of_pr_head \
   test_no_pr_recorded_discovers_merged_pr_by_branch_allows \
   test_squash_merged_pr_allows_replayed_unpushed_patch \
+  test_merged_pr_patch_matching_preserves_indentation \
   test_merged_pr_with_later_local_commit_refuses \
   test_squash_merged_rebased_branch_allows \
   test_squash_merged_forgejo_pr_allows_when_main_moved_on \
+  test_squash_merged_gitlab_mr_allows_when_main_moved_on \
   test_squash_merged_same_file_different_content_refuses \
   test_squash_merged_rebased_local_with_unlanded_commit_refuses \
   test_squash_merged_stale_local_refuses_when_forge_unreachable \
@@ -6990,7 +7163,11 @@ fm_test_run_cases \
   test_dirty_return_warns_which_slot_was_lost \
   test_dirty_return_warns_even_when_a_later_step_refuses \
   test_forced_secondmate_child_scout_nested_clone_returns_clean \
+  test_returned_pool_slot_is_destroyed_when_opted_in \
+  test_unmerged_pool_slot_is_kept_after_destroy_skip \
+  test_pool_slot_is_kept_by_default_without_opt_in \
   test_forced_secondmate_dirty_child_return_warns_and_completes \
+  test_secondmate_teardown_removes_its_pool_root_and_leaves_a_sibling \
   test_return_that_removes_copy_warns_cannot_verify \
   test_scout_ignored_files_survive_scratch_clean \
   test_gh_error_and_content_absent_refuses \
@@ -7063,41 +7240,4 @@ fm_test_run_cases \
   test_process_spawned_during_grace_is_reaped_on_later_pass \
   test_persistent_scan_refuses_after_bounded_retries \
   test_process_exit_during_identity_lookup_does_not_refuse \
-  test_run_abort_precedes_process_reap_precedes_worktree_removal \
-  test_hidden_untracked_work_refuses_before_return \
-  test_content_fallback_git_capability_boundary \
-  test_work_written_at_reap_boundary_is_preserved \
-  test_status_archive_opt_in \
-  test_record_export_config_absent_never_reads_the_exporter \
-  test_record_export_unopted_symlinked_config_does_not_block_teardown \
-  test_record_export_archives_before_teardown_or_preserves_sources_on_failure \
-  test_record_export_captures_forced_secondmate_sub_state \
-  test_record_export_waits_for_endpoint_quiescence_before_archiving \
-  test_status_archive_nested_secondmate_children \
-  test_status_archive_joins_the_task_data_folder \
-  test_status_archive_missing_status_noop \
-  test_status_archive_reuse_and_retention \
-  test_status_archive_unsafe_paths_refuse \
-  test_status_archive_failed_publish_preserves_presentation \
-  test_status_archive_cursor_failure_retries_without_duplicate \
-  test_status_archive_publish_and_cold_log_stay_inert \
-  test_status_archive_pruning_failure_warns_and_completes \
-  test_no_mistakes_mirror_only_branch_refuses \
-  test_secondmate_pr_ready_line_waits_for_green_when_opted_in \
-  test_secondmate_pr_ready_line_follows_green_report_with_trailing_text \
-  test_herdr_projection_teardown_closes_pane_before_returning_its_copy \
-  test_herdr_projection_teardown_refused_close_preserves_task_and_copy \
-  test_merged_pr_patch_matching_preserves_indentation \
-  test_record_hygiene_archive_survives_status_archive_prune \
-  test_teardown_leaves_the_merge_cleanup_request_to_its_cleanup \
-  test_landed_on_other_origin_branch_with_stale_refs_allows \
-  test_refresh_failure_does_not_read_as_landed \
-  test_refreshed_refs_still_refuse_unreachable_commits \
-  test_uncommitted_work_refuses_even_when_commits_landed \
-  test_edit_saved_during_refresh_refuses \
-  test_no_remote_project_refuses_without_fetching \
-  test_refresh_never_prunes_a_dropped_branch \
-  test_reachable_work_needs_no_fetch \
-  test_hung_fetch_is_bounded_and_refuses \
-  test_gate_remote_is_not_refreshed_into_landed \
-  test_squash_merged_gitlab_mr_allows_when_main_moved_on
+  test_run_abort_precedes_process_reap_precedes_worktree_removal
