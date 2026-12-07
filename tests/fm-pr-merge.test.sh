@@ -5895,10 +5895,16 @@ approved_head_merge() {  # <case_dir> <url> [<merge args>...]
 run_case_script() {
   local case_dir=$1 script=$2
   shift 2
+  in_case_env "$case_dir" "$ROOT/bin/$script" "$@"
+}
+
+in_case_env() {  # <case_dir> <command...>
+  local case_dir=$1
+  shift
   FM_ROOT_OVERRIDE="$ROOT" FM_HOME="$case_dir/home" FM_STATE_OVERRIDE="$case_dir/state" \
     FM_TEST_GH_LOG="$case_dir/gh.log" FM_TEST_GH_HEAD="$case_dir/github-head" \
     FM_TEST_GH_VIEW_JSON="$case_dir/github-view.json" HOME="$case_dir/user-home" \
-    PATH="$case_dir/fakebin:$PATH" "$ROOT/bin/$script" "$@"
+    PATH="$case_dir/fakebin:$PATH" "$@"
 }
 
 assert_no_gh_merge() {  # <case_dir> <label>
@@ -6139,6 +6145,61 @@ test_approved_head_missing_follows_the_documented_rule() {
     "approved-head-yolo: the yolo merge did not say it was unbound"
   assert_logged_gh_merge "$case_dir" 76 example/repo --squash
   pass "a missing approved head refuses and asks for the PR to be presented again, except for a yolo merge"
+}
+
+# A stopper TERMs a script once and waits, so recording an approved head must
+# stop inside its wait for the task's metadata lock rather than after its
+# current child, and a TERM trap body promised neither: bash runs it only once
+# the child returns and bash 5.2 can drop it (the stop-signal comment in
+# bin/fm-approved-head.sh). Its 'exit 1' also read as a refused head to the
+# merge. The lock-poll sleep is held past the exit wait.
+test_term_stops_an_approved_head_record_blocked_in_a_child() {
+  local case_dir url=https://github.com/example/repo/pull/84 head=8484848484848484848484848484848484848484 holder pid
+  case_dir=$(make_case approved-head-term)
+  write_approved_meta "$case_dir" '' "$url"
+  printf 'pr=%s\n' "$url" >> "$case_dir/state/task-x1.meta"
+  cp "$case_dir/state/task-x1.meta" "$case_dir/meta.before"
+  holder=$(fm_test_foreign_lock_holder "$case_dir/state/.meta-task-x1.lock") \
+    || fail "could not hold the task metadata lock"
+  fm_test_hold_child "$case_dir/fakebin" sleep /bin/sleep "$case_dir" 0.1
+  in_case_env "$case_dir" fm_test_pid_exec "$case_dir/pid" \
+    "$ROOT/bin/fm-approved-head.sh" record task-x1 "$url" "$head" > "$case_dir/record.out" 2>&1 &
+  pid=$!
+  fm_test_term_mid_child "$pid" "$case_dir" "approved-head-term"
+  kill -TERM "$holder" 2>/dev/null || true
+  expect_code 143 "$FM_TEST_TERM_RC" "approved-head-term: a TERMed record must exit 143, not the refusal status 1"
+  cmp -s "$case_dir/meta.before" "$case_dir/state/task-x1.meta" \
+    || fail "approved-head-term: a stopped record still changed the task metadata"
+  [ "$(cat "$case_dir/state/.meta-task-x1.lock/pid")" = "$holder" ] \
+    || fail "approved-head-term: the stopped record disturbed the foreign lock holder"
+  set -- "$case_dir"/state/.fm-approved-head-meta.*
+  [ ! -e "$1" ] || fail "approved-head-term: the stopped record left its temporary metadata"
+  pass "a TERM stops an approved-head record waiting on the task lock without waiting on its child"
+}
+
+# Registering a PR waits on the same metadata lock, under the same stop
+# contract (the stop-signal comment in bin/fm-pr-check.sh).
+test_term_stops_a_pr_registration_blocked_in_a_child() {
+  local case_dir url=https://github.com/example/repo/pull/85 head=8585858585858585858585858585858585858585 holder pid
+  case_dir=$(make_case pr-check-term)
+  add_gh_mocks "$case_dir" "$head"
+  write_approved_meta "$case_dir" '' "$url"
+  cp "$case_dir/state/task-x1.meta" "$case_dir/meta.before"
+  holder=$(fm_test_foreign_lock_holder "$case_dir/state/.meta-task-x1.lock") \
+    || fail "could not hold the task metadata lock"
+  fm_test_hold_child "$case_dir/fakebin" sleep /bin/sleep "$case_dir" 0.1
+  in_case_env "$case_dir" fm_test_pid_exec "$case_dir/pid" \
+    "$ROOT/bin/fm-pr-check.sh" task-x1 "$url" > "$case_dir/pr-check.out" 2>&1 &
+  pid=$!
+  fm_test_term_mid_child "$pid" "$case_dir" "pr-check-term"
+  kill -TERM "$holder" 2>/dev/null || true
+  expect_code 143 "$FM_TEST_TERM_RC" "pr-check-term: a TERMed registration must exit 143"
+  cmp -s "$case_dir/meta.before" "$case_dir/state/task-x1.meta" \
+    || fail "pr-check-term: a stopped registration still changed the task metadata"
+  assert_absent "$case_dir/state/task-x1.check.sh" "pr-check-term: a stopped registration still armed its poll"
+  [ "$(cat "$case_dir/state/.meta-task-x1.lock/pid")" = "$holder" ] \
+    || fail "pr-check-term: the stopped registration disturbed the foreign lock holder"
+  pass "a TERM stops a PR registration waiting on the task lock without waiting on its child"
 }
 
 # A secondmate child's PR has no task record in the main home. The mate's
@@ -7185,6 +7246,8 @@ fm_test_run_cases \
   test_approved_head_rewritten_history_refuses \
   test_approved_head_missing_follows_the_documented_rule \
   test_approved_head_relayed_child_head_binds_the_mate_merge \
+  test_term_stops_an_approved_head_record_blocked_in_a_child \
+  test_term_stops_a_pr_registration_blocked_in_a_child \
   test_approved_head_mate_clean_catch_up_publishes_no_ready_line \
   test_approved_head_away_merge_refuses_a_head_past_the_recorded_one \
   test_approved_head_away_merge_without_a_recorded_head_merges \

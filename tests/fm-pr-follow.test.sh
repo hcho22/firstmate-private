@@ -222,6 +222,26 @@ count=$(jq -s length "$home/state/branch-outcomes.jsonl")
 jq -s -e --arg a "$url" --arg b "$second" '[.[-2:][].summary] | any(contains($a)) and any(contains($b))' "$home/state/branch-outcomes.jsonl" >/dev/null || fail 'the two passes did not cover both follows'
 pass 'a pass out of time stops quietly after one follow and the next pass resumes'
 
+# The watcher stops a poll with TERM at its check bound or its own stop, so the
+# poll must end inside its wait for the follow lock rather than after its
+# current child; a TERM trap body promised neither, because bash runs it only
+# once the child returns and bash 5.2 can drop it (the stop-signal comment in
+# bin/fm-pr-follow.sh). The lock-poll sleep is held past the exit wait.
+held="$TMP_ROOT/term-held"
+mkdir -p "$held/bin"
+fm_test_hold_child "$held/bin" sleep /bin/sleep "$held" 0.1
+cp "$home/data/pr-follows.json" "$held/store.before"
+holder=$(fm_test_foreign_lock_holder "$home/state/.pr-follows.lock") || fail 'fixture: could not hold the follow lock'
+PATH="$held/bin:$PATH" fm_test_pid_exec "$held/pid" bash "$ROOT/bin/fm-pr-follow.sh" poll > "$held/poll.out" 2>&1 &
+poll_pid=$!
+fm_test_term_mid_child "$poll_pid" "$held" "term blocked follow poll"
+kill -TERM "$holder" 2>/dev/null || true
+expect_code 143 "$FM_TEST_TERM_RC" "a TERMed follow poll must exit 143"
+[ "$(cat "$home/state/.pr-follows.lock/pid")" = "$holder" ] || fail 'the stopped poll disturbed the foreign lock holder'
+cmp -s "$held/store.before" "$home/data/pr-follows.json" || fail 'the stopped poll still changed the follow record'
+rm -rf "$home/state/.pr-follows.lock"
+pass 'a TERM stops a follow poll waiting on its lock without waiting on its child'
+
 if follow add "$url" > "$TMP_ROOT/out" 2>&1; then fail 'enrollment without request accepted'; fi
 if follow add 'https://github.com/example/project/pull/1;touch-bad' --requested 'Follow this' > "$TMP_ROOT/out" 2>&1; then fail 'unsafe URL accepted'; fi
 cp "$home/data/pr-follows.json" "$TMP_ROOT/safe.json"

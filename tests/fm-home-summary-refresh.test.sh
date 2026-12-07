@@ -513,6 +513,53 @@ wait "$LOCK_HOLDER_PID" >/dev/null 2>&1 || true
 LOCK_HOLDER_PID=
 pass "best-effort refresh bounds publication lock acquisition"
 
+# The deadline stops a refresh worker with TERM, so the worker must run its
+# cleanup when that TERM arrives, whatever its current child does. A TERM trap
+# body could not: bash runs it only once that child returns, and bash 5.2 can
+# drop it (the stop-signal comment in bin/fm-home-summary-refresh.sh), so the
+# deadline's KILL then ended the worker with its lock and temporary files left
+# behind. Here the worker's ledger validation is held in a child that ignores
+# TERM, after the worker took the lock and wrote its temporary ledger.
+HELD_JQ_DIR="$TMP_ROOT/held-jq"
+HELD_JQ_BIN="$TMP_ROOT/held-jq-bin"
+mkdir -p "$HELD_JQ_DIR" "$HELD_JQ_BIN"
+cat > "$HELD_JQ_BIN/jq" <<SH
+#!/bin/bash
+case "\$*" in
+  *fm-secondmate-home-summary.v1*)
+    case "\$(ps -o args= -p "\$PPID" 2>/dev/null)" in
+      *fm-home-summary-refresh.sh\ --_worker*)
+        if /bin/mkdir $(printf %q "$HELD_JQ_DIR/held") 2>/dev/null; then
+          printf '%s\n' "\$\$" > $(printf %q "$HELD_JQ_DIR/child")
+          trap '' TERM
+          exec /bin/sleep "\${FM_TEST_STUB_MAX_BLOCK_SECONDS:-120}"
+        fi
+        ;;
+    esac
+    ;;
+esac
+exec $(printf %q "$(command -v jq)") "\$@"
+SH
+chmod +x "$HELD_JQ_BIN/jq"
+rm -f "$HOME_DIR"/state/.home-summary.json.* "$HOME_DIR"/state/.home-summary-error.*
+rm -rf "$HOME_DIR/state/.home-summary-refresh.lock"
+started=$SECONDS
+refresh_rc=0
+PATH="$HELD_JQ_BIN:$FAKEBIN:$PATH" FM_ROOT_OVERRIDE="$ROOT" FM_HOME="$HOME_DIR" \
+  FM_HOME_SUMMARY_TIMEOUT=3 "$WRITER" 2>/dev/null || refresh_rc=$?
+held_jq=$(cat "$HELD_JQ_DIR/child" 2>/dev/null || true)
+[ -n "$held_jq" ] && kill -KILL "$held_jq" >/dev/null 2>&1 || true
+[ -n "$held_jq" ] || fail "the refresh worker never reached its held ledger validation"
+expect_code 124 "$refresh_rc" "a refresh past its deadline must report the deadline"
+[ $((SECONDS - started)) -lt 30 ] || fail "the deadline did not stop a worker held in a child"
+assert_absent "$HOME_DIR/state/.home-summary-refresh.lock" \
+  "a refresh stopped at its deadline left its publication lock"
+set -- "$HOME_DIR"/state/.home-summary.json.* "$HOME_DIR"/state/.home-summary-error.*
+for leftover in "$@"; do
+  [ ! -e "$leftover" ] || fail "a refresh stopped at its deadline left its temporary file $leftover"
+done
+pass "a refresh stopped at its deadline mid-child still releases its lock and temporary files"
+
 HANGBIN="$TMP_ROOT/hangbin"
 REAL_JQ=$(command -v jq)
 mkdir -p "$HANGBIN"

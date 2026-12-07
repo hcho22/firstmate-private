@@ -167,6 +167,30 @@ SH
 }
 
 
+# An acknowledgement waits on the queue lock without a bound, so a caller that
+# gives up on it sends TERM. The drain must stop inside that wait rather than
+# after its current child, and a TERM trap body promised neither: bash runs it
+# only once the child returns, and bash 5.2 can drop it (the stop-signal comment
+# in bin/fm-wake-drain.sh). The lock-poll sleep is held past the exit wait.
+test_term_stops_an_acknowledging_drain_blocked_in_a_child() {
+  local dir state holder pid
+  dir=$(make_case drain-term-blocked-child)
+  state="$dir/state"
+  fm_test_hold_child "$dir/fakebin" sleep /bin/sleep "$dir" 0.1
+  holder=$(fm_test_foreign_lock_holder "$state/.wake-queue.lock") || fail "fixture: could not hold the queue lock"
+  PATH="$dir/fakebin:$PATH" FM_STATE_OVERRIDE="$state" \
+    fm_test_pid_exec "$dir/pid" bash "$DRAIN" --ack-through 0 --recovery-generation term-blocked \
+    > "$dir/drain.out" 2>&1 &
+  pid=$!
+  fm_test_term_mid_child "$pid" "$dir" "term blocked drain"
+  kill -TERM "$holder" 2>/dev/null || true
+  expect_code 143 "$FM_TEST_TERM_RC" "a TERMed drain must exit 143"
+  [ "$(cat "$state/.wake-queue.lock/pid")" = "$holder" ] \
+    || fail "term blocked drain: the stopped drain disturbed the foreign lock holder"
+  pass "wake drain: a TERM stops an acknowledgement waiting on the queue lock without waiting on its child"
+}
+
+
 test_concurrent_append_and_drain() {
   local dir state out1 out2 pids i pid count unique malformed sequence generation
   dir=$(make_case concurrent)
@@ -3921,6 +3945,7 @@ SH
 
 test_branch_grant_requires_lock_acquisition
 test_term_stops_a_grant_blocked_in_a_child
+test_term_stops_an_acknowledging_drain_blocked_in_a_child
 test_self_held_lock_reclaims_instead_of_deadlocking
 test_lock_wait_returns_when_its_directory_is_removed
 test_subshell_lock_ownership_without_bashpid

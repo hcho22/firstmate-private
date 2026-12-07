@@ -422,7 +422,11 @@ pr_check_cleanup() {
   fi
 }
 trap pr_check_cleanup EXIT
-trap 'exit 1' HUP INT TERM
+# HUP and TERM keep bash's native fatal-signal handling, which runs the EXIT
+# cleanup and then ends this script by that signal; a trap body is not reliable
+# for them (watcher_stop_signals in bin/fm-watch.sh owns why). INT keeps its
+# trap because bash ignores a direct SIGINT while a child runs.
+trap 'exit 1' INT
 fm_pr_poll_prepare "$STATE" "$ID" "$PROVIDER" "$URL" "$HOST" "$PROJECT_PATH" "$NUMBER" "$SCRIPT_DIR/fm-pr-poll.sh" \
   || { echo "error: could not prepare PR poll" >&2; exit 1; }
 

@@ -1275,6 +1275,100 @@ task_data_path() {
     || printf '%s/data/%s/%s\n' "$1" "$2" "$3"
 }
 
+# Stop-signal regressions: a stopper sends one TERM and waits, so a script must
+# end while its current child still runs rather than once that child returns
+# (watcher_stop_signals in bin/fm-watch.sh owns why a trap body cannot promise
+# that). fm_test_hold_child writes <fakebin>/<name>, a stand-in for <real>
+# whose first call made by the pid recorded in <dir>/pid with arguments
+# matching the case pattern <glob> records its own pid in <dir>/child and
+# blocks past the 60-second exit wait; every other call runs <real>. Start the
+# script as a backgrounded `fm_test_pid_exec <dir>/pid <command...>`, which
+# records that pid before the script's first child, then call
+# fm_test_term_mid_child with its pid.
+fm_test_hold_child() {  # <fakebin> <name> <real> <dir> [<glob>]
+  local fakebin=$1 name=$2 real=$3 dir=$4 glob=${5:-*}
+  [ "$FM_TEST_STUB_MAX_BLOCK_SECONDS" -gt 60 ] \
+    || fail "fixture: the held child must outlast the 60-second exit wait, got ${FM_TEST_STUB_MAX_BLOCK_SECONDS}s"
+  [ -x "$real" ] || fail "fixture: no real $name at $real"
+  cat > "$fakebin/$name" <<SH
+#!/bin/bash
+pid=
+if [ -s $(printf %q "$dir/pid") ] && IFS= read -r pid < $(printf %q "$dir/pid") && [ "\$PPID" = "\$pid" ]; then
+  case "\$*" in
+    $glob)
+      if /bin/mkdir $(printf %q "$dir/held") 2>/dev/null; then
+        printf '%s\n' "\$\$" > $(printf %q "$dir/child.tmp") && /bin/mv -f $(printf %q "$dir/child.tmp") $(printf %q "$dir/child")
+        exec /bin/sleep "\${FM_TEST_STUB_MAX_BLOCK_SECONDS:-120}"
+      fi
+      ;;
+  esac
+fi
+exec $(printf %q "$real") "\$@"
+SH
+  chmod +x "$fakebin/$name"
+}
+
+# fm_test_pid_exec <pid-file> <command...>: replaces the calling process with a
+# /bin/sh that records its pid in <pid-file> and then execs <command>, so the
+# command keeps that pid. Run it only backgrounded (`fm_test_pid_exec ... &`),
+# where it replaces the background subshell and $! is the command's own pid.
+fm_test_pid_exec() {
+  local file=$1
+  shift
+  exec /bin/sh -c 'printf "%s\n" "$$" > "$0" && exec "$@"' "$file" "$@"
+}
+
+# fm_test_foreign_lock_holder <lockdir>: takes <lockdir> for a live process
+# other than the script under test, so that script waits on the lock, and
+# prints the holder's pid for the caller to TERM when done; the holder also
+# ends on its own after FM_TEST_STUB_MAX_BLOCK_SECONDS.
+fm_test_foreign_lock_holder() {
+  local lockdir=$1 holder
+  /bin/sleep "$FM_TEST_STUB_MAX_BLOCK_SECONDS" >/dev/null 2>&1 &
+  holder=$!
+  mkdir "$lockdir" && printf '%s\n' "$holder" > "$lockdir/pid" || return 1
+  printf '%s\n' "$holder"
+}
+
+# fm_test_term_mid_child <pid> <dir> <what>: waits for the backgrounded <pid> to
+# block in the child fm_test_hold_child holds, TERMs it, and fails unless it
+# exits within 60 seconds while that child still runs. Sets FM_TEST_TERM_RC to
+# its exit status and then stops the held child.
+fm_test_term_mid_child() {
+  local pid=$1 dir=$2 what=$3 blocked deadline
+  FM_TEST_TERM_RC=
+  deadline=$((SECONDS + 60))
+  while [ ! -s "$dir/child" ] && kill -0 "$pid" 2>/dev/null && [ "$SECONDS" -lt "$deadline" ]; do
+    sleep 0.1
+  done
+  if [ ! -s "$dir/child" ]; then
+    kill -TERM "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    fail "$what: it never waited on its held child"
+  fi
+  blocked=$(cat "$dir/child")
+  kill -TERM "$pid"
+  deadline=$((SECONDS + 60))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    case "$(ps -p "$pid" -o stat= 2>/dev/null || true)" in ''|Z*) break ;; esac
+    sleep 0.1
+  done
+  case "$(ps -p "$pid" -o stat= 2>/dev/null || true)" in
+    ''|Z*) ;;
+    *)
+      kill -KILL "$pid" "$blocked" 2>/dev/null || true
+      wait "$pid" 2>/dev/null || true
+      fail "$what: it did not stop within 60s of TERM while it waited on a child"
+      ;;
+  esac
+  # shellcheck disable=SC2034  # read by the callers in the sourcing test files
+  if wait "$pid"; then FM_TEST_TERM_RC=0; else FM_TEST_TERM_RC=$?; fi
+  if ! kill -0 "$blocked" 2>/dev/null; then
+    fail "$what: it stopped only after its held child returned"
+  fi
+  kill -TERM "$blocked" 2>/dev/null || true
+}
+
 # expect_code <expected> <actual> <label>
 expect_code() {
   local expected=$1 actual=$2 label=$3

@@ -1106,6 +1106,31 @@ test_land_requires_opt_in_but_always_cleans_parked() {
   pass "merge-time cleanup requires opt-in for unparked lanes and always cleans parked lanes"
 }
 
+# A merge-time cleanup waits up to the park backstop for the lane lock, and a
+# TERM there must stop it inside that wait rather than after its current child;
+# a TERM trap body promised neither, because bash runs it only once the child
+# returns and bash 5.2 can drop it (the stop-signal comment in bin/fm-park.sh).
+# The lock-poll sleep is held past the exit wait.
+test_term_stops_a_land_blocked_in_a_child() {
+  local w holder pid
+  w=$(make_world land-term "$GH_URL")
+  mkdir -p "$w/held"
+  fm_test_hold_child "$w/fakebin" sleep /bin/sleep "$w/held" 0.1
+  holder=$(fm_test_foreign_lock_holder "$w/state/.review-park-lane.lock") \
+    || fail "land-term: could not hold the lane lock"
+  FM_TEST_EXEC_PARK=1 run_park "$w" land lane > "$w/land.out" 2>&1 &
+  # shellcheck disable=SC2031 # The background PID is captured immediately in this shell.
+  pid=$!
+  printf '%s\n' "$pid" > "$w/held/pid"
+  fm_test_term_mid_child "$pid" "$w/held" "land-term"
+  kill -TERM "$holder" 2>/dev/null || true
+  expect_code 143 "$FM_TEST_TERM_RC" "land-term: a TERMed cleanup must exit 143"
+  [ ! -e "$w/teardown.log" ] || fail "land-term: a stopped cleanup still tore the lane down"
+  [ "$(cat "$w/state/.review-park-lane.lock/pid")" = "$holder" ] \
+    || fail "land-term: the stopped cleanup disturbed the foreign lane holder"
+  pass "a TERM stops a merge-time cleanup waiting on the lane lock without waiting on its child"
+}
+
 test_land_queue_fails_when_cleanup_request_cannot_be_written() {
   local w out rc=0
   w=$(make_world land-queue-write-fail "$GH_URL")
@@ -1379,6 +1404,7 @@ fm_test_run \
   test_tick_parks_clean_idle_lanes_only_when_opted_in \
   test_land_requires_opt_in_but_always_cleans_parked \
   test_land_queue_fails_when_cleanup_request_cannot_be_written \
+  test_term_stops_a_land_blocked_in_a_child \
   test_land_report_keeps_lost_pool_slot_details \
   test_detached_land_returns_at_once_and_the_tick_reports_it \
   test_pending_land_recovers_after_watcher_restart \
