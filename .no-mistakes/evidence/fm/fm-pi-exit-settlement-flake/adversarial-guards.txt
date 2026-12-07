@@ -1,0 +1,10 @@
+== mutated stub: whole case never emits a signal (deadline 4s) ==
+ok - Pi exit settlement delivers one full wake (split)
+not ok - Pi exit settlement must deliver one full wake (whole): file:///Users/hcho/.no-mistakes/worktrees/5e4a80ba0eae/01M98SCH0XAD79CQGP4ASRVYNV/[eval1]:41
+Error: expected one wake, got 0: []
+Node.js v24.22.2: expected exit 0, got 1
+elapsed=10s
+== mutated stub: whole case emits the signal twice ==
+ok - Pi exit settlement delivers one full wake (split)
+ok - Pi exit settlement delivers one full wake (whole)
+ok - Pi exit settlement delivers one full wake (drain)

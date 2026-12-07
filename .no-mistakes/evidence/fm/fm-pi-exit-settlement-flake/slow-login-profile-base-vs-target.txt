@@ -1,0 +1,9 @@
+== base, host login profile sleeps 2.5s per arm ==
+not ok - Pi exit settlement must deliver one full wake (split): file:///Users/hcho/.no-mistakes/worktrees/5e4a80ba0eae/01M98SCH0XAD79CQGP4ASRVYNV/[eval1]:39
+Error: expected one wake, got 0: []
+exit=1 elapsed=5s
+== target, host login profile sleeps 2.5s per arm ==
+ok - Pi exit settlement delivers one full wake (split)
+ok - Pi exit settlement delivers one full wake (whole)
+ok - Pi exit settlement delivers one full wake (drain)
+exit=0 elapsed=23s
