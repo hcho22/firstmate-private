@@ -600,6 +600,9 @@ FORCE=
 # Set once the task's own copy passes the final safety check and its work is
 # proved to have reached the project's default branch.
 TEARDOWN_WORK_REACHED_DEFAULT=0
+# The commit the landed proof judges; work_reached_default names the task
+# branch tip, and every other caller judges the worktree HEAD.
+TEARDOWN_LANDED_REV=
 LEGACY_RECORD_GIVEN=0
 shift
 while [ "$#" -gt 0 ]; do
@@ -1765,7 +1768,7 @@ patch_id_for_commit() {
 
 unpushed_patches_are_in_pr_head() {
   local pr_head=$1 current base pr_patch_ids commit patch_id unpushed
-  current=$(git -C "$WT" rev-parse --verify HEAD 2>/dev/null) || return 1
+  current=$(git -C "$WT" rev-parse --verify "${TEARDOWN_LANDED_REV:-HEAD}" 2>/dev/null) || return 1
   base=$(git -C "$WT" merge-base "$current" "$pr_head" 2>/dev/null) || return 1
   pr_patch_ids=$(
     git -C "$WT" log --format=%H "$base..$pr_head" -- 2>/dev/null \
@@ -1776,7 +1779,7 @@ unpushed_patches_are_in_pr_head() {
       | sort -u
   ) || return 1
   [ -n "$pr_patch_ids" ] || return 1
-  unpushed=$(git -C "$WT" log --format=%H HEAD --not --exclude='no-mistakes/*' --remotes -- 2>/dev/null) || return 1
+  unpushed=$(git -C "$WT" log --format=%H "${TEARDOWN_LANDED_REV:-HEAD}" --not --exclude='no-mistakes/*' --remotes -- 2>/dev/null) || return 1
   [ -n "$unpushed" ] || return 1
   while IFS= read -r commit; do
     [ -n "$commit" ] || continue
@@ -1840,7 +1843,7 @@ pr_is_merged() {
   fi
   [ -n "$head" ] || return 1
   ensure_commit_object "$target" "$head" || return 1
-  current=$(git -C "$WT" rev-parse --verify HEAD 2>/dev/null) || return 1
+  current=$(git -C "$WT" rev-parse --verify "${TEARDOWN_LANDED_REV:-HEAD}" 2>/dev/null) || return 1
   if git -C "$WT" merge-base --is-ancestor "$current" "$head" 2>/dev/null; then
     landed=1
   elif unpushed_patches_are_in_pr_head "$head"; then
@@ -1877,7 +1880,7 @@ content_in_default() {
   fi
   default_tree=$(git -C "$WT" rev-parse --quiet --verify "$ref^{tree}" 2>/dev/null) || return 1
   [ -n "$default_tree" ] || return 1
-  merged_tree=$(git -C "$WT" merge-tree --write-tree "$ref" HEAD 2>/dev/null) || {
+  merged_tree=$(git -C "$WT" merge-tree --write-tree "$ref" "${TEARDOWN_LANDED_REV:-HEAD}" 2>/dev/null) || {
     merge_status=$?
     case "$merge_status" in
       1) ;; # Git completed the merge and found conflicts.
@@ -1912,21 +1915,24 @@ teardown_has_check_recipe_proposal() {
 # Has the task's committed work reached the project's default branch? A pushed
 # branch proves only that the work is safe, not that it landed, and a branch
 # still at its creation point (its oldest reflog entry) has no work of its own
-# to land. A local-only task lands by a fast-forward of the local default branch
+# to land. The proof reads the task branch's own tip, never the worktree HEAD:
+# once the reap ends the worker's `treehouse get` shell, a Treehouse pool copy
+# detaches and moves its HEAD to the default branch's current tip. A local-only task lands by a fast-forward of the local default branch
 # (bin/fm-merge-local.sh); any other task needs a merged PR holding its work or
 # its content already in the default branch or recorded base branch.
 work_reached_default() {
-  local default branch head created
+  local default branch head created TEARDOWN_LANDED_REV
   branch=${TEARDOWN_WORKTREE_BRANCH_FOR_SAFETY:-}
   [ -n "$branch" ] || branch=$(git -C "$WT" rev-parse --abbrev-ref HEAD 2>/dev/null) || return 1
-  head=$(git -C "$WT" rev-parse --verify HEAD 2>/dev/null) || return 1
+  head=$(git -C "$WT" rev-parse --verify --quiet "refs/heads/$branch^{commit}" 2>/dev/null) || return 1
   created=$(git -C "$WT" reflog show --format=%H "refs/heads/$branch" -- 2>/dev/null | tail -1)
-  [ -n "$created" ] && [ "$head" != "$created" ] || return 1
+  [ -n "$head" ] && [ -n "$created" ] && [ "$head" != "$created" ] || return 1
   if [ "$MODE" = local-only ]; then
     default=$(default_branch) || return 1
-    git -C "$WT" merge-base --is-ancestor HEAD "refs/heads/$default" 2>/dev/null
+    git -C "$WT" merge-base --is-ancestor "$head" "refs/heads/$default" 2>/dev/null
     return
   fi
+  TEARDOWN_LANDED_REV=$head
   work_is_landed "$branch"
 }
 

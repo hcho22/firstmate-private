@@ -5031,6 +5031,48 @@ test_teardown_adopts_a_merged_check_recipe_after_the_reap_detaches_head() {
   pass "teardown adopts a merged ship's check recipe even when the reap detaches the worktree HEAD"
 }
 
+# Returning a Treehouse pool copy also moves its detached HEAD to the default
+# branch's newer tip, so the landed probe must judge the task branch itself: a
+# zero-commit local-only ship and a pushed but unmerged PR ship stay unadopted
+# once their worktree HEAD sits on work another task landed.
+test_teardown_adopts_no_check_recipe_when_the_reap_moves_head_to_a_newer_default() {
+  local mode case_dir tip pid rc
+  for mode in local-only direct-PR; do
+    rc=0
+    case_dir=$(make_case "check-recipe-moved-$mode")
+    write_meta "$case_dir" "$mode" ship
+    if [ "$mode" = local-only ]; then
+      git -C "$case_dir/project" -c user.email=t@t -c user.name=t \
+        commit -q --allow-empty -m "another task landed"
+      tip=$(git -C "$case_dir/project" rev-parse main)
+    else
+      wt_commit_file "$case_dir" launch.txt "new launch"
+      git -C "$case_dir/wt" push -q origin fm/task-x1
+      land_on_origin_main "$case_dir" other.txt "another task"
+      git -C "$case_dir/project" fetch -q origin
+      tip=$(git -C "$case_dir/project" rev-parse origin/main)
+    fi
+    mkdir -p "$case_dir/data/project/task-x1"
+    printf '#!/bin/sh\necho saved\n' > "$case_dir/data/project/check-recipe.sh"
+    printf '#!/bin/sh\necho unlanded\n' > "$case_dir/data/project/task-x1/check-recipe.sh"
+    ( cd "$case_dir/wt" && exec bash -c 'trap "git checkout -q --detach $1; exit 0" TERM; while :; do sleep 1; done' _ "$tip" ) &
+    pid=$!
+    disown
+    sleep 0.3
+    kill -0 "$pid" 2>/dev/null || fail "check-recipe-moved-$mode: setup shell did not start"
+    run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+    kill -KILL "$pid" 2>/dev/null || true
+    expect_code 0 "$rc" "check-recipe-moved-$mode: teardown should succeed"
+    assert_grep "reaping leaked worktree process" "$case_dir/stderr" \
+      "check-recipe-moved-$mode: teardown did not reap the shell that moves HEAD"
+    assert_grep "echo saved" "$case_dir/data/project/check-recipe.sh" \
+      "check-recipe-moved-$mode: an unlanded ship's proposal replaced the saved recipe once the reap moved HEAD to the default tip"
+    assert_present "$case_dir/data/project/task-x1/check-recipe.sh" \
+      "check-recipe-moved-$mode: an unlanded ship's proposal was marked adopted"
+  done
+  pass "teardown adopts no unlanded ship's check recipe when the reap moves HEAD to a newer default tip"
+}
+
 # A ship that never committed anything has no change to land, so a proposal it
 # left must not replace the saved recipe, whichever way its mode lands work.
 test_teardown_adopts_no_check_recipe_from_a_zero_commit_ship() {
@@ -7365,6 +7407,7 @@ fm_test_run_cases \
   test_teardown_adopts_no_check_recipe_from_a_pushed_unmerged_ship \
   test_teardown_adopts_a_merged_local_only_check_recipe \
   test_teardown_adopts_a_merged_check_recipe_after_the_reap_detaches_head \
+  test_teardown_adopts_no_check_recipe_when_the_reap_moves_head_to_a_newer_default \
   test_teardown_adopts_no_check_recipe_from_a_zero_commit_ship \
   test_teardown_without_a_check_recipe_proposal_asks_no_forge \
   test_forced_teardown_adopts_no_check_recipe \
