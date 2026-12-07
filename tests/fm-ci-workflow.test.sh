@@ -34,11 +34,14 @@ CI_WORKFLOW="$ROOT/.github/workflows/ci.yml"
 assert_present "$CI_WORKFLOW" ".github/workflows/ci.yml is missing"
 command -v ruby >/dev/null 2>&1 \
   || fail "ruby is required to parse .github/workflows/ci.yml as YAML"
+command -v jq >/dev/null 2>&1 \
+  || fail "jq is required to run the Full suite verdict, as the hosted runner does"
 
 # Evaluate the subset of GitHub's expression language that ci.yml uses -
 # string literals, context lookups (including object filters such as
-# labels.*.name, simulated as arrays), the status functions, contains(), !,
-# ==, !=, &&, ||, and parentheses - against a simulated context hash, following the
+# labels.*.name, simulated as arrays), the status functions, contains(),
+# toJSON(), !, ==, !=, &&, ||, and parentheses - against a simulated context
+# hash, following the
 # documented operator precedence, the case-insensitive string comparison, and
 # the `a || b` fallback that returns the first truthy operand rather than a
 # boolean. The status functions read the simulated outcome of the needed jobs
@@ -47,6 +50,7 @@ command -v ruby >/dev/null 2>&1 \
 # evaluator.
 # shellcheck disable=SC2016  # the ${{ }} below is Ruby text, not a shell expansion
 EXPRESSION_RUBY='
+require "json"
 require "strscan"
 class Expression
   def self.evaluate(source, context)
@@ -161,6 +165,11 @@ class Expression
       return Array(haystack).any? { |item| item.to_s.casecmp?(needle.to_s) } if haystack.is_a?(Array)
       return haystack.to_s.downcase.include?(needle.to_s.downcase)
     end
+    if value == "toJSON" && take?("(")
+      argument = parse_or
+      raise "missing closing parenthesis" unless take?(")")
+      return JSON.pretty_generate(argument)
+    end
     raise "unresolvable context reference: #{value}" unless @context.key?(value)
     @context.fetch(value)
   end
@@ -173,9 +182,11 @@ end
 # label (the label an event adds), labels (comma-separated labels on the PR),
 # association, head (head repository), number, run_id, skip_push, skip_macos,
 # needs (success, failure, or cancelled: the needed jobs' results that job
-# conditions and the Full suite verdict read), outcome (how every job that runs
-# concludes, read only by published_checks). A push event clears the PR fields,
-# which GitHub leaves empty there. Each resolver prepends this.
+# conditions and the Full suite verdict read), lane (<job>:<result>, one needed
+# job whose result the Full suite verdict reads instead, which may be any
+# string, including one GitHub never documents), outcome (how every job that
+# runs concludes, read only by published_checks). A push event clears the PR
+# fields, which GitHub leaves empty there. Each resolver prepends this.
 # shellcheck disable=SC2016  # Ruby text, not shell expansions
 CONTEXT_RUBY='
 def simulated_context(workflow_name, overrides)
@@ -183,7 +194,7 @@ def simulated_context(workflow_name, overrides)
     "event" => "pull_request", "action" => "synchronize", "label" => "",
     "labels" => "", "association" => "NONE", "head" => "contributor/firstmate",
     "number" => "108", "run_id" => "900001", "skip_push" => "", "skip_macos" => "",
-    "needs" => "success", "outcome" => "success",
+    "needs" => "success", "lane" => "", "outcome" => "success",
   }
   if overrides.any? { |pair| pair == "event=push" }
     o.merge!("action" => "", "association" => "", "head" => "", "number" => "")
@@ -208,8 +219,29 @@ def simulated_context(workflow_name, overrides)
     "vars.FM_CI_SKIP_MACOS" => o["skip_macos"],
     "needs.status" => o["needs"],
     "needs.*.result" => [o["needs"]],
+    "simulated.lane" => o["lane"],
     "simulated.outcome" => o["outcome"],
   }
+end
+
+# The needs context one job reads, as toJSON(needs) sees it: every job it
+# needs reports the simulated needs result, except a needed job whose own
+# condition resolves false, which reports skipped as GitHub does, and the job a
+# lane override names, which reports exactly the override. The needed jobs
+# themselves need nothing, so their own conditions see a successful status.
+def needs_context(doc, context, job_id)
+  jobs = doc.fetch("jobs")
+  needed = Array(jobs.fetch(job_id).fetch("needs", []))
+  lane, lane_result = context.fetch("simulated.lane").split(":", 2)
+  raise "lane #{lane} is not a job #{job_id} needs" if lane && !needed.include?(lane)
+  lane_context = context.merge("needs.status" => "success")
+  needed.to_h do |id|
+    result = if id == lane then lane_result.to_s
+             elsif !Expression.condition(jobs.fetch(id)["if"], lane_context) then "skipped"
+             else context.fetch("needs.status")
+             end
+    [id, { "result" => result, "outputs" => {} }]
+  end
 end
 
 # Whether the workflow triggers start a run for this simulated event at all:
@@ -263,6 +295,8 @@ run_full_suite_verdict() {  # [KEY=VALUE]...
   script=$(ruby -ryaml -rshellwords -e "$EXPRESSION_RUBY" -e "$CONTEXT_RUBY" -e '
 doc = YAML.load_file(ARGV.shift)
 context = simulated_context(doc.fetch("name"), ARGV)
+needs = needs_context(doc, context, "full-suite")
+context = context.merge("needs" => needs, "needs.*.result" => needs.values.map { |n| n["result"] })
 doc.fetch("jobs").fetch("full-suite").fetch("steps").each do |step|
   env = step.fetch("env", {}).map { |k, v| "#{k}=#{interpolate(v, context).shellescape}" }.join(" ")
   puts "#{env} bash -c #{step.fetch("run").shellescape} || exit $?"
@@ -457,6 +491,33 @@ test_full_ci_label_runs_the_whole_suite() {
     fail "the Full suite verdict must fail when a lane was cancelled:"$'\n'"$out"
   fi
   pass "the full-ci label and later pushes run every job, and the verdict follows the lanes"
+}
+
+# A lane passes the verdict only by succeeding. A macOS job that no hosted
+# runner ever acquired showed as cancelled, yet the result it reported to the
+# verdict matched neither failure nor cancelled, so a verdict that rejected
+# only those two words passed while the lane never ran. Any other result,
+# whatever its string, must fail the verdict and name the lane; a skip passes
+# only for the macOS job under its FM_CI_SKIP_MACOS fork opt-out.
+test_verdict_requires_every_lane_to_succeed() {
+  local result out
+  for result in failure cancelled skipped abandoned neutral ''; do
+    if out=$(run_full_suite_verdict labels=full-ci "lane=macos-stock-bash:$result"); then
+      fail "the Full suite verdict must fail when the macOS lane reports '$result':"$'\n'"$out"
+    fi
+    printf '%s\n' "$out" | grep -q '^::error::Full-suite job macos-stock-bash ' \
+      || fail "the Full suite failure must name the macOS lane for result '$result', got:"$'\n'"$out"
+  done
+  out=$(run_full_suite_verdict labels=full-ci skip_macos=1) \
+    || fail "the Full suite verdict must pass when FM_CI_SKIP_MACOS skips only the macOS lane:"$'\n'"$out"
+  printf '%s\n' "$out" | grep -qx 'macos-stock-bash: skipped' \
+    || fail "FM_CI_SKIP_MACOS must reach the verdict as a skipped macOS lane, got:"$'\n'"$out"
+  if out=$(run_full_suite_verdict labels=full-ci skip_macos=1 lane=tests-hc:skipped); then
+    fail "the Full suite verdict must fail when a lane other than macOS skips:"$'\n'"$out"
+  fi
+  printf '%s\n' "$out" | grep -q '^::error::Full-suite job tests-hc ' \
+    || fail "the Full suite failure must name the skipped lane, got:"$'\n'"$out"
+  pass "the verdict passes only lanes that succeeded, plus the macOS lane under its fork opt-out"
 }
 
 # DOP-167: main, own branches and write-access authors run everything as today.
@@ -793,6 +854,7 @@ test_main_pushes_keep_only_the_newest_run
 test_only_the_full_ci_label_joins_the_pr_group
 test_outside_pr_without_label_runs_only_quick_checks
 test_full_ci_label_runs_the_whole_suite
+test_verdict_requires_every_lane_to_succeed
 test_trusted_runs_are_unchanged
 test_unrelated_label_starts_no_job
 test_late_unrelated_label_run_never_masks_a_full_ci_pass

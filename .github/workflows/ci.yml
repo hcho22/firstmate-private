@@ -670,7 +670,12 @@ jobs:
           fi
 
   # The Full suite verdict: one check that fails until an outside PR has the
-  # full-ci go-ahead and otherwise fails when any lane failed or was cancelled.
+  # full-ci go-ahead and otherwise passes only when every lane succeeded; the
+  # macOS job may instead skip under its FM_CI_SKIP_MACOS fork opt-out. It
+  # accepts known-good results rather than rejecting known-bad ones, because a
+  # job that no hosted runner ever acquired shows as cancelled yet reports a
+  # needs result that is neither failure nor cancelled, and a verdict that
+  # matched only those two words passed main while its macOS lane never ran.
   # It runs even when every lane is skipped, because a skipped job would read
   # as passing. On an unrelated label event it skips under the prefixed name
   # like every other job: that run is never cancelled, so a verdict it computed
@@ -695,15 +700,25 @@ jobs:
       - name: Require the full-ci go-ahead and passing lanes
         env:
           FM_CI_FULL: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'OWNER' || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'COLLABORATOR' || contains(github.event.pull_request.labels.*.name, 'full-ci')) }}
-          FM_CI_LANES_FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+          FM_CI_SKIP_MACOS: ${{ vars.FM_CI_SKIP_MACOS }}
+          FM_CI_NEEDS: ${{ toJSON(needs) }}
         run: |
           set -eu
           if [ "$FM_CI_FULL" != true ]; then
             echo "::error::The full suite runs on outside pull requests only after a maintainer adds the full-ci label; see CONTRIBUTING.md."
             exit 1
           fi
-          if [ "$FM_CI_LANES_FAILED" = true ]; then
-            echo "::error::A full-suite job failed or was cancelled; see the failed jobs in this run."
-            exit 1
-          fi
+          lanes=$(jq -r 'to_entries[] | "\(.key)\t\(.value.result // "")"' <<<"$FM_CI_NEEDS")
+          [ -n "$lanes" ] || { echo "::error::The Full suite verdict read no lane results."; exit 1; }
+          lanes_failed=0
+          while IFS=$'\t' read -r lane result; do
+            echo "$lane: ${result:-no result}"
+            [ "$result" != success ] || continue
+            if [ "$result" = skipped ] && [ "$lane" = macos-stock-bash ] && [ "$FM_CI_SKIP_MACOS" = 1 ]; then
+              continue
+            fi
+            echo "::error::Full-suite job $lane did not succeed (result: ${result:-none}); see that job in this run."
+            lanes_failed=1
+          done <<<"$lanes"
+          [ "$lanes_failed" -eq 0 ] || exit 1
           echo "Full suite passed."
