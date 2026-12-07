@@ -283,7 +283,7 @@ cycle_log_append() {
 
   i=0
   while ! fm_lock_try_acquire "$CYCLE_LOG_LOCK"; do
-    [ "$i" -lt 20 ] || return 0
+    [ "$i" -lt 20 ] || { cycle_active=0; return 0; }
     sleep 0.02
     i=$((i + 1))
   done
