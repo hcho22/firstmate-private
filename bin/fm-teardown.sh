@@ -593,8 +593,9 @@ fi
 ID=$1
 TEARDOWN_LOST_SLOT_EXIT=4
 FORCE=
-# Set once the final landed-work proof below passes on the task's own copy.
-TEARDOWN_WORK_PROVEN_LANDED=0
+# Set once the task's own copy passes the final safety check and its work is
+# proved to have reached the project's default branch.
+TEARDOWN_WORK_REACHED_DEFAULT=0
 LEGACY_RECORD_GIVEN=0
 shift
 while [ "$#" -gt 0 ]; do
@@ -1894,6 +1895,23 @@ work_is_landed() {
   local branch=$1
   pr_is_merged "$branch" && return 0
   content_in_default
+}
+
+# Has the task's committed work reached the project's default branch? A pushed
+# branch proves only that the work is safe, not that it landed. A local-only
+# task lands by a fast-forward of the local default branch (bin/fm-merge-local.sh);
+# any other task needs a merged PR holding its work or its content already in
+# the default branch or recorded base branch.
+work_reached_default() {
+  local default branch
+  if [ "$MODE" = local-only ]; then
+    default=$(default_branch) || return 1
+    git -C "$WT" merge-base --is-ancestor HEAD "refs/heads/$default" 2>/dev/null
+    return
+  fi
+  branch=${TEARDOWN_WORKTREE_BRANCH_FOR_SAFETY:-}
+  [ -n "$branch" ] || branch=$(git -C "$WT" rev-parse --abbrev-ref HEAD 2>/dev/null) || return 1
+  work_is_landed "$branch"
 }
 
 # The completion links this teardown already holds locally. A retained scout
@@ -4242,7 +4260,9 @@ fi
 # returning it on either backend path.
 if teardown_owns_worktree && [ -d "$WT" ] && [ "$FORCE" != "--force" ]; then
   validate_worktree_teardown_safety || exit 1
-  TEARDOWN_WORK_PROVEN_LANDED=1
+  if [ "$KIND" = ship ] && work_reached_default; then
+    TEARDOWN_WORK_REACHED_DEFAULT=1
+  fi
 fi
 
 if [ "$TEARDOWN_BACKLOG_APPLIES" = 1 ]; then
@@ -4326,8 +4346,9 @@ if [ "$KIND" = ship ] && [ "$MODE" = no-mistakes ] && teardown_owns_worktree; th
 fi
 # A ship whose own change altered how its project's app launches or is checked
 # leaves the recipe that change needs in its task folder; now that its work is
-# proved landed, it becomes the project's saved recipe (bin/fm-check-recipe.sh).
-if [ "$KIND" = ship ] && [ "$TEARDOWN_WORK_PROVEN_LANDED" = 1 ]; then
+# proved to have reached the default branch, it becomes the project's saved
+# recipe (bin/fm-check-recipe.sh).
+if [ "$KIND" = ship ] && [ "$TEARDOWN_WORK_REACHED_DEFAULT" = 1 ]; then
   FM_HOME="$FM_HOME" FM_DATA_OVERRIDE="$DATA" "$SCRIPT_DIR/fm-check-recipe.sh" adopt "$ID" >/dev/null \
     || echo "warning: could not adopt $ID's proposed check recipe; cleanup continues" >&2
 fi

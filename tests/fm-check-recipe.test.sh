@@ -48,30 +48,6 @@ test_help_prints_the_contract() {
   pass "fm-check-recipe.sh: --help prints the contract and bad commands are usage errors"
 }
 
-test_path_maps_a_project_like_a_new_task() {
-  local home out rc=0
-  home=$(make_home path-home)
-  out=$(recipe "$home" path alpha) || rc=$?
-  expect_code 0 "$rc" "path for a registered project should succeed"
-  assert_equals "$home/data/Alpha/check-recipe.sh" "$out" \
-    "path did not use the registry spelling of the project"
-  out=$(recipe "$home" path "$home/projects/Alpha/") || fail "path for a project directory should succeed"
-  assert_equals "$home/data/Alpha/check-recipe.sh" "$out" "path did not map a project directory to its folder"
-  out=$(FM_DATA_OVERRIDE="$home/data///" "$RECIPE" path Beta) || fail "path for an unregistered project should succeed"
-  assert_equals "$home/data/Beta/check-recipe.sh" "$out" "path kept trailing slashes or misnamed an unregistered project"
-  [ ! -e "$home/data/Beta" ] || fail "path created a project folder"
-
-  rc=0
-  out=$(recipe "$home" path 'not a name!' 2>&1) || rc=$?
-  expect_code 1 "$rc" "a project with no usable folder name must be refused"
-  assert_contains "$out" "has no usable folder name" "the unusable-name refusal was unclear"
-  assert_not_contains "$out" "filing under" "path leaked the task-placement warning"
-  rc=0
-  out=$(recipe "$home" path 2>&1) || rc=$?
-  expect_code 2 "$rc" "path without a project is a usage error"
-  pass "fm-check-recipe.sh: path maps a project to its folder's recipe without creating anything"
-}
-
 test_brief_section_names_the_recipe_and_the_proposal() {
   local home task_dir out q_recipe q_proposal
   home=$(make_home "section home")
@@ -205,7 +181,6 @@ test_adopt_refuses_what_it_cannot_place_safely() {
 }
 
 test_help_prints_the_contract
-test_path_maps_a_project_like_a_new_task
 test_brief_section_names_the_recipe_and_the_proposal
 test_brief_section_is_empty_without_a_project
 test_adopt_installs_a_proposal_once

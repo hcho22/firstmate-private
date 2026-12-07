@@ -4,7 +4,6 @@
 # what worked so the next worker reuses them instead of working them out again.
 #
 # Usage:
-#   fm-check-recipe.sh path <project>
 #   fm-check-recipe.sh brief-section <task-dir>
 #   fm-check-recipe.sh adopt <task-id>
 #
@@ -37,12 +36,10 @@
 # needs to its task folder instead, as data/<ProjectDir>/<task-id>/check-recipe.sh,
 # so the saved recipe keeps matching the default branch rather than one
 # unmerged branch. bin/fm-teardown.sh runs adopt for a ship task once it has
-# proved that task's work landed, which installs that proposal as the project's
-# recipe. A proposal from a task that never lands is never adopted.
-#
-# path prints the recipe path for <project> (a registered name, projects/<Name>,
-# or a path, mapped to its folder exactly as a new task's project is), whether
-# or not the file exists. A project with no usable folder name is refused.
+# proved that task's work reached the project's default branch, through a merged
+# pull request, content already on the default branch, or a local-only merge,
+# which installs that proposal as the project's recipe. A proposal from a task
+# that never lands, including one that was only pushed, is never adopted.
 #
 # brief-section prints the brief section for the task folder <task-dir>, an
 # absolute path that bin/fm-brief.sh already placed. The recipe belongs to the
@@ -100,19 +97,6 @@ data_root() {
   local data=$DATA
   while [ "${data%/}" != "$data" ] && [ "$data" != / ]; do data=${data%/}; done
   printf '%s\n' "$data"
-}
-
-cmd_path() {
-  local project dirname
-  [ "$#" -eq 1 ] && [ -n "$1" ] || usage_error "path takes exactly one project"
-  project=$1
-  # The library warns that an unusable name files under _unassigned, which is
-  # a task-placement message; this command reports its own refusal instead.
-  dirname=$(fm_task_data_project_dirname "$DATA" "$project" 2>/dev/null)
-  case "$dirname" in
-    _*) fail "project '$project' has no usable folder name, so it has no check recipe" ;;
-  esac
-  printf '%s/%s/%s\n' "$(data_root)" "$dirname" "$RECIPE_NAME"
 }
 
 cmd_brief_section() {
@@ -216,7 +200,6 @@ cmd_adopt() {
 
 case "${1:-}" in
   -h|--help) usage; exit 0 ;;
-  path) shift; cmd_path "$@" ;;
   brief-section) shift; cmd_brief_section "$@" ;;
   adopt) shift; cmd_adopt "$@" ;;
   '') usage >&2; exit 2 ;;

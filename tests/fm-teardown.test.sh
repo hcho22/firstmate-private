@@ -4933,13 +4933,16 @@ test_teardown_records_no_rounds_for_a_direct_pr_task() {
 }
 
 # A ship whose change needed a different check recipe leaves it in its task
-# folder; once cleanup has proved that work landed, the proposal becomes the
-# project's saved recipe (bin/fm-check-recipe.sh owns the adoption).
+# folder; once cleanup has proved that work reached the default branch, the
+# proposal becomes the project's saved recipe (bin/fm-check-recipe.sh owns the
+# adoption).
 test_teardown_adopts_a_landed_ship_check_recipe() {
   local case_dir rc=0
   case_dir=$(make_case check-recipe-landed)
   write_meta "$case_dir" direct-PR ship
-  land_shippable_commit "$case_dir"
+  wt_commit_file "$case_dir" launch.txt "new launch"
+  git -C "$case_dir/wt" push -q origin fm/task-x1 fm/task-x1:main
+  git -C "$case_dir/project" fetch -q origin
   mkdir -p "$case_dir/data/project/task-x1"
   printf '#!/bin/sh\necho landed\n' > "$case_dir/data/project/task-x1/check-recipe.sh"
   run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
@@ -4953,6 +4956,47 @@ test_teardown_adopts_a_landed_ship_check_recipe() {
   assert_no_grep "check recipe" "$case_dir/stderr" \
     "check-recipe-landed: a clean adoption warned"
   pass "teardown adopts a landed ship's proposed check recipe as its project's recipe"
+}
+
+# A pushed branch is safe to clean up but has not landed: its PR may be closed
+# unmerged. The recipe its change needed must not replace the saved recipe.
+test_teardown_adopts_no_check_recipe_from_a_pushed_unmerged_ship() {
+  local case_dir rc=0
+  case_dir=$(make_case check-recipe-unmerged)
+  write_meta "$case_dir" direct-PR ship
+  wt_commit_file "$case_dir" launch.txt "new launch"
+  git -C "$case_dir/wt" push -q origin fm/task-x1
+  git -C "$case_dir/project" fetch -q origin
+  mkdir -p "$case_dir/data/project/task-x1"
+  printf '#!/bin/sh\necho saved\n' > "$case_dir/data/project/check-recipe.sh"
+  printf '#!/bin/sh\necho unmerged\n' > "$case_dir/data/project/task-x1/check-recipe.sh"
+  run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+  expect_code 0 "$rc" "check-recipe-unmerged: teardown of pushed work should succeed"
+  assert_grep "echo saved" "$case_dir/data/project/check-recipe.sh" \
+    "check-recipe-unmerged: an unmerged branch's proposal replaced the project's saved recipe"
+  assert_present "$case_dir/data/project/task-x1/check-recipe.sh" \
+    "check-recipe-unmerged: the unmerged branch's proposal was marked adopted"
+  pass "teardown adopts no check recipe from a pushed but unmerged ship"
+}
+
+# A local-only ship lands by a fast-forward of the local default branch, so a
+# merged local-only ship's proposal becomes the saved recipe.
+test_teardown_adopts_a_merged_local_only_check_recipe() {
+  local case_dir rc=0
+  case_dir=$(make_case check-recipe-local-only)
+  write_meta "$case_dir" local-only ship
+  wt_commit_file "$case_dir" launch.txt "new launch"
+  git -C "$case_dir/project" merge -q --ff-only fm/task-x1
+  mkdir -p "$case_dir/data/project/task-x1"
+  printf '#!/bin/sh\necho saved\n' > "$case_dir/data/project/check-recipe.sh"
+  printf '#!/bin/sh\necho local\n' > "$case_dir/data/project/task-x1/check-recipe.sh"
+  run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+  expect_code 0 "$rc" "check-recipe-local-only: teardown should succeed"
+  assert_grep "echo local" "$case_dir/data/project/check-recipe.sh" \
+    "check-recipe-local-only: the merged local-only ship's proposal did not become the project's recipe"
+  assert_grep "echo saved" "$case_dir/data/project/check-recipe.sh.prev" \
+    "check-recipe-local-only: the replaced recipe was not kept"
+  pass "teardown adopts a merged local-only ship's proposed check recipe"
 }
 
 # A forced cleanup discards work instead of landing it, so a recipe that work
@@ -7241,6 +7285,8 @@ fm_test_run_cases \
   test_teardown_records_the_task_rounds_to_pass \
   test_teardown_records_no_rounds_for_a_direct_pr_task \
   test_teardown_adopts_a_landed_ship_check_recipe \
+  test_teardown_adopts_no_check_recipe_from_a_pushed_unmerged_ship \
+  test_teardown_adopts_a_merged_local_only_check_recipe \
   test_forced_teardown_adopts_no_check_recipe \
   test_parked_own_run_is_aborted_before_teardown \
   test_parked_run_in_a_resolved_workspace_home_is_aborted \
