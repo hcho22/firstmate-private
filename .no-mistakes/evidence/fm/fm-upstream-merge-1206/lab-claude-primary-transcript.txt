@@ -1,0 +1,50 @@
+
+  Ran 1 shell command 
+
+⏺ The scout is past the prompt and working. I'll wait for its report.
+                                                                                                                                                                                                        
+  Ran 1 shell command                                                                                                                                                                                   
+
+⏺ The scout reported. Loading the scout-completion procedure before cleanup.    
+                       
+⏺ Skill(scout-completion)                                                                                                                                 
+  ⎿  Loaded skill
+
+⏺ Skill(captain-hold-lifecycle)                                                                                                                                   
+  ⎿  Loaded skill                                                                                                                                                             
+
+⏺ No open captain decisions came out of the report. Whether to ship the fix is a follow-up offer, not something blocking this investigation. Cleaning up the scout now.       
+
+  Ran 2 shell commands                                                                                                                                                                                  
+
+⏺ Captain, the scout found the bug, and it has been cleaned up.                                                                                                                                         
+                                                                                           
+  What session start printed: it ran cleanly. It took the session lock, the startup checks found nothing wrong, and there were no queued notifications, no work under way and no outstanding checks.
+  This lab home was empty: no backlog, project list, preferences or learnings yet. It also printed the supervision instructions: background monitoring re-arms itself at the end of each turn, and I
+  handle the notifications it raises.                                                                                                                                                                   
+                                                                     
+  Project intake: demo-proj has no remote, so I registered it as a local-only project with merge autonomy off (the default) and cloned it into the home's projects folder.
+
+  The finding: in calc.py:2, add() returns a - b instead of a + b.
+  - The scout ran add(2, 3) and got -1; the expected result is 5.           
+  - The README says "add() should add".
+  - The fix is one line, return a + b. The scout did not make the change, since only an investigation was asked for.
+  - The repo has no tests, so a fix could also add a regression check such as assert add(2, 3) == 5.
+  - The full report is at /private/tmp/fm-lab.FMEr6a/data/demo-proj/calc-bug-s1/report.md. The work item is closed with that report linked, and nothing else is queued.
+
+  A firstmate bug turned up on the way: the Claude scout got stuck on a workspace-trust prompt.
+  - Claude Code 2.1.330 now asks for trust on every extra folder a worker is given, such as its instruction inbox, report folder and skills folder. Firstmate only pre-trusts the worker's own isolated
+    copy.                                                                                                                                                              
+  - Firstmate isn't allowed to answer that prompt with keypresses. The trust tool's lab-home mode also refused this home because it has no AGENTS.md.
+  - Once you answered the prompt by hand, the scout carried on normally.                                                                                               
+  - Until this is fixed, every Claude worker will stop at this prompt. I noted it in this home's learnings file.
+                                                                                                                                                                                          
+  Two follow-ups if you want them: a fix for the calc.py bug, and a fix for the trust gap in firstmate.                                                                                             
+
+✻ Cooked for 3m 57s · done 3:58 PM                                                                                                                                            
+                                                                                                                                                                                                      
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ fix the trust gap in firstmate                                                                                                                                                                        
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Opus 5.5 | Ctx 88% | 5h 24% / 7d 8%
+  ⏵⏵ auto mode on (shift+tab to cycle)                   

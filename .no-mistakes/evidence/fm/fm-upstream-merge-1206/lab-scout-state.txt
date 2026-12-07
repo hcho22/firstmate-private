@@ -1,0 +1,66 @@
+## state/calc-bug-s1.status
+cat: /private/tmp/fm-lab.FMEr6a/state/calc-bug-s1.status: No such file or directory
+## report.md
+# calc-bug-s1: bug in demo-proj calc.py
+
+## Summary
+
+`add()` subtracts instead of adding.
+The defect is at `calc.py:2`, which returns `a - b` instead of `a + b`.
+
+## What I did
+
+1. Read `README.md` ("A tiny calculator. add() should add.") and `calc.py` in the worktree at commit `82ba2a1` ("init").
+2. Imported `calc` and called `add(2, 3)`.
+
+## Evidence
+
+`calc.py`, the whole file:
+
+```
+1	def add(a, b):
+2	    return a - b
+```
+
+Reproduction, run with Python 3.7.9 from outside the worktree using an absolute path:
+
+```
+$ python3 -I -c "import sys; sys.path.insert(0,'<worktree>'); import calc; print(calc.add(2,3))"
+-1
+```
+
+- Expected: `5` (README says add() should add)
+- Actual: `-1`
+
+## Recommendation
+
+One-line fix, not implemented because this task is investigation only:
+
+```
+calc.py:2    return a + b
+```
+
+The fix is clear and safe to ship if firstmate promotes this task.
+The repo has no tests.
+A ship task could add a one-line regression check such as `assert add(2, 3) == 5`, but that is outside this task's scope.
+
+## Captain decisions
+
+None.
+## tmux windows after teardown
+primary:0: claude.exe* (1 panes) [200x50] 
+## treehouse pool
+total 16
+drwxr-xr-x@ 6 hcho  wheel  192 Dec  6 15:57 .
+drwxr-xr-x@ 4 hcho  wheel  128 Dec  6 15:52 ..
+drwxr-xr-x@ 3 hcho  wheel   96 Dec  6 15:57 1
+-rw-r--r--@ 1 hcho  wheel  355 Dec  6 15:57 treehouse-state.json
+-rw-------@ 1 hcho  wheel   32 Dec  6 15:52 treehouse-state.key
+-rw-r--r--@ 1 hcho  wheel    0 Dec  6 15:52 treehouse-state.lock
+## projects registry
+# Projects
+
+- demo-proj [local-only] - small Python calculator demo (calc.py) (added 2026-12-06)
+# Projects
+
+- demo-proj [local-only] - small Python calculator demo (calc.py) (added 2026-12-06)

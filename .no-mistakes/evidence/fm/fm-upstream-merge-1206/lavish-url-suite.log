@@ -1,0 +1,18 @@
+fm-test-run: test runtime python3=/usr/local/bin/python3.11
+fm-test-run: test runtime node=/Users/hcho/.nvm/versions/node/v24.22.2/bin/node
+FM_TEST_BEGIN 2026-12-06T23:51:06Z tests/fm-lavish-url.test.sh family=unclassified expected_gate_skip=none
+1..9
+ok - snapshot reservation errors fail promptly before capture or arming
+ok - overlapping captures isolate browser state and reserve unique snapshot identities
+ok - CSSOM styles are rewritten safely, disabled sheets stay inactive, and reserved markup is stripped
+ok - generic URL capture sanitizes the page, injects the universal layer, proves the session, and arms it
+ok - project URLs resolve to their matching enhancer layers by host and page markers
+ok - routes resolve by domain map, then registry, then docs evidence, and refuse to guess
+ok - a captured Lavish feedback notification routes to exactly one queued item in the mapped project's backlog
+ok - route --file refuses inferred and ambiguous domain mappings and files nothing
+ok - snapshot refuses unsupported URLs, malformed domain maps, failed or truncated captures, and sessions that are not open
+FM_TEST_COMPLETE
+FM_TEST_END 2026-12-06T23:51:45Z tests/fm-lavish-url.test.sh exit=0 duration_ms=38938 gate_skip=false
+FM_TEST_SUMMARY total=1 failed=0 skipped_gate=0 duration_ms=39458
+FM_TEST_SUMMARY_FAMILY family=unclassified count=1 duration_ms=38938 failed=0
+FM_TEST_SLOWEST rank=1 script=tests/fm-lavish-url.test.sh duration_ms=38938

@@ -1,0 +1,11 @@
+ok - a slow but advancing treehouse get completes the launch on Herdr and records its worktree
+ok - a get that exits without a worktree is refused promptly on Herdr and says so
+ok - a get that fails after a hook ran inside its new worktree is refused on Herdr with no launch line typed
+ok - a teardown on the same Herdr session gets past its presentation lock preflight while a projected spawn's get is still running
+ok - a second dispatch in the same home completes, projected, while a get runs and a teardown waits in treehouse return behind it
+ok - the teardown, its pane already closed under the presentation lock, completes once its treehouse return gets the pool lock
+ok - the projected spawn whose get was held open completes once the get settles
+ok - a projected spawn launches after its get while another process holds the presentation lock
+ok - a refused get's abort cleanup removes its projection and journal under the presentation lock
+ok - abort cleanup that cannot take a busy presentation lock leaves the projection and its journal and names the pane
+# all fm-backend-herdr-treehouse-wait-e2e tests passed

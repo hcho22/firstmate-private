@@ -1,0 +1,69 @@
+fm-test-run: test runtime python3=/usr/local/bin/python3.11
+fm-test-run: test runtime node=/Users/hcho/.nvm/versions/node/v24.22.2/bin/node
+FM_TEST_BEGIN 2026-12-07T00:02:48Z tests/fm-backend-herdr-treehouse-wait-e2e.test.sh family=real-herdr-gated expected_gate_skip=herdr
+ok - a slow but advancing treehouse get completes the launch on Herdr and records its worktree
+ok - a get that exits without a worktree is refused promptly on Herdr and says so
+ok - a get that fails after a hook ran inside its new worktree is refused on Herdr with no launch line typed
+ok - a teardown on the same Herdr session gets past its presentation lock preflight while a projected spawn's get is still running
+ok - a second dispatch in the same home completes, projected, while a get runs and a teardown waits in treehouse return behind it
+ok - the teardown, its pane already closed under the presentation lock, completes once its treehouse return gets the pool lock
+ok - the projected spawn whose get was held open completes once the get settles
+ok - a projected spawn launches after its get while another process holds the presentation lock
+ok - a refused get's abort cleanup removes its projection and journal under the presentation lock
+ok - abort cleanup that cannot take a busy presentation lock leaves the projection and its journal and names the pane
+# all fm-backend-herdr-treehouse-wait-e2e tests passed
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-gated-75374.git-hooks/pre-rebase: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-gated-75374.git-hooks/pre-applypatch: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-gated-75374.git-hooks/pre-auto-gc: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-gated-75374.git-hooks/pre-merge-commit: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-gated-75374.git-hooks/post-commit: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-gated-75374.git-hooks/sendemail-validate: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-gated-75374.git-hooks/applypatch-msg: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-gated-75374.git-hooks/prepare-commit-msg: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-gated-75374.git-hooks/post-checkout: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-gated-75374.git-hooks/post-applypatch: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-gated-75374.git-hooks/post-rewrite: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-gated-75374.git-hooks/commit-msg: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-gated-75374.git-hooks/pre-push: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-gated-75374.git-hooks/post-merge: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-gated-75374.git-hooks/pre-commit: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-gated-75374.git-hooks: Directory not empty
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-second-75374.git-hooks/pre-rebase: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-second-75374.git-hooks/pre-applypatch: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-second-75374.git-hooks/pre-auto-gc: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-second-75374.git-hooks/pre-merge-commit: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-second-75374.git-hooks/post-commit: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-second-75374.git-hooks/sendemail-validate: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-second-75374.git-hooks/applypatch-msg: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-second-75374.git-hooks/prepare-commit-msg: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-second-75374.git-hooks/post-checkout: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-second-75374.git-hooks/post-applypatch: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-second-75374.git-hooks/post-rewrite: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-second-75374.git-hooks/commit-msg: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-second-75374.git-hooks/pre-push: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-second-75374.git-hooks/post-merge: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-second-75374.git-hooks/pre-commit: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-second-75374.git-hooks: Directory not empty
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-held-75374.git-hooks/pre-rebase: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-held-75374.git-hooks/pre-applypatch: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-held-75374.git-hooks/pre-auto-gc: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-held-75374.git-hooks/pre-merge-commit: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-held-75374.git-hooks/post-commit: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-held-75374.git-hooks/sendemail-validate: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-held-75374.git-hooks/applypatch-msg: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-held-75374.git-hooks/prepare-commit-msg: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-held-75374.git-hooks/post-checkout: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-held-75374.git-hooks/post-applypatch: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-held-75374.git-hooks/post-rewrite: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-held-75374.git-hooks/commit-msg: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-held-75374.git-hooks/pre-push: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-held-75374.git-hooks/post-merge: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-held-75374.git-hooks/pre-commit: Permission denied
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state/hthw-held-75374.git-hooks: Directory not empty
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home/state: Directory not empty
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf/home: Directory not empty
+rm: /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.f0kkLC/s0/tmp/fm-herdr-treehouse-wait.M8zoPf: Directory not empty
+FM_TEST_END 2026-12-07T00:04:00Z tests/fm-backend-herdr-treehouse-wait-e2e.test.sh exit=0 duration_ms=72396 gate_skip=false
+FM_TEST_SUMMARY total=1 failed=0 skipped_gate=0 duration_ms=72908
+FM_TEST_SUMMARY_FAMILY family=real-herdr-gated count=1 duration_ms=72396 failed=0
+FM_TEST_SLOWEST rank=1 script=tests/fm-backend-herdr-treehouse-wait-e2e.test.sh duration_ms=72396
