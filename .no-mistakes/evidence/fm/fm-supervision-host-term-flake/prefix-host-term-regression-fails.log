@@ -1,0 +1,10 @@
+1..1
+wait_until_deadline: host_exited timed out for /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-supervision-host.2vDBMR/term-blocked-child
+--- host.out ---
+--- .supervision-host.log ---
+1796633338	start	gen=host-48366-1796633338	primary=claude
+--- .supervision-host-health ---
+(missing)
+--- process tree ---
+  PID  PPID  PGID     ELAPSED COMMAND
+not ok - term blocked: the host did not stop within 60s of TERM while it waited on a child

@@ -1,0 +1,26 @@
+1..4
+host pid=68651 watcher=68828; sending HUP
+HUP: host exited in 0s rc=129
+--- host.out ---
+--- ledger ---
+1796633423	start	gen=host-68651-1796633423	primary=claude
+ok - host: HUP stops a parked host with status 129, watcher stopped and record removed
+host pid=69414 watcher=69581; sending TERM
+TERM: host exited in 0s rc=143
+--- host.out ---
+--- ledger ---
+1796633425	start	gen=host-69414-1796633425	primary=claude
+ok - host: TERM stops a parked host with status 143, watcher stopped and record removed
+host pid=70180 watcher=70347; sending TERM
+TERM: host exited in 1s rc=143
+--- host.out ---
+--- ledger ---
+1796633427	start	gen=host-70180-1796633427	primary=claude
+ok - host: TERM stops a parked host with status 143, watcher stopped and record removed
+host pid=70981 watcher=71148; sending TERM
+TERM: host exited in 1s rc=143
+--- host.out ---
+--- ledger ---
+1796633429	start	gen=host-70981-1796633429	primary=claude
+ok - host: TERM stops a parked host with status 143, watcher stopped and record removed
+FM_TEST_COMPLETE
