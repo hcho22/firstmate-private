@@ -356,6 +356,10 @@
 # never blocks cleanup. A no-mistakes ship task whose local copy this teardown
 # owns has its rounds to pass recorded the same way, always, by
 # bin/fm-nm-rounds.sh, which owns that ledger.
+# A non-forced ship task that left a proposed check recipe in its task folder
+# has it adopted as its project's saved recipe by bin/fm-check-recipe.sh, which
+# owns that contract, only once its own work is proved to have reached the
+# default branch; best effort, so a failure warns and never blocks cleanup.
 # Opt-in config/status-archive preserves retired status logs in the task's data
 # folder (data/<Project>/<id>/, placed by bin/fm-task-data-lib.sh) as
 # status.log, then status.<N>.log for reused IDs. The presentation
