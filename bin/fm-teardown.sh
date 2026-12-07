@@ -4258,6 +4258,12 @@ if [ "$BACKEND" = herdr ]; then
 fi
 
 if [ "$KIND" != secondmate ] && teardown_owns_worktree; then
+  # A Treehouse pool copy detaches its HEAD once the reap ends the worker's
+  # `treehouse get` shell, so name the task branch while it is still checked
+  # out; the safety check and landed probe after the reap need it.
+  if [ -z "${TEARDOWN_WORKTREE_BRANCH_FOR_SAFETY:-}" ] && [ -d "$WT" ]; then
+    TEARDOWN_WORKTREE_BRANCH_FOR_SAFETY=$(git -C "$WT" symbolic-ref --quiet --short HEAD 2>/dev/null) || TEARDOWN_WORKTREE_BRANCH_FOR_SAFETY=
+  fi
   reap_task_worktree_processes worktree "$WT" "$TASK_TMP"
 elif [ "$KIND" != secondmate ]; then
   reap_task_worktree_processes tasktmp "$TASK_TMP"

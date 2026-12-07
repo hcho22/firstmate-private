@@ -4999,6 +4999,38 @@ test_teardown_adopts_a_merged_local_only_check_recipe() {
   pass "teardown adopts a merged local-only ship's proposed check recipe"
 }
 
+# A Treehouse pool copy returns its slot (detaching HEAD) once teardown reaps
+# the worker's `treehouse get` shell, so the landed probe after the reap must
+# still know the task branch. The shell here detaches HEAD on TERM the same way.
+test_teardown_adopts_a_merged_check_recipe_after_the_reap_detaches_head() {
+  local case_dir pid rc=0
+  case_dir=$(make_case check-recipe-detached)
+  write_meta "$case_dir" local-only ship
+  wt_commit_file "$case_dir" launch.txt "new launch"
+  printf 'local_done_head=%s\n' "$(git -C "$case_dir/wt" rev-parse HEAD)" >> "$case_dir/state/task-x1.meta"
+  FM_ROOT_OVERRIDE="$ROOT" FM_STATE_OVERRIDE="$case_dir/state" \
+    FM_DATA_OVERRIDE="$case_dir/data" FM_CONFIG_OVERRIDE="$case_dir/config" \
+    PATH="$case_dir/fakebin:${FM_TEARDOWN_TEST_PATH:-$PATH}" \
+    "$ROOT/bin/fm-merge-local.sh" task-x1 > "$case_dir/merge.out" 2>&1 \
+    || fail "check-recipe-detached: fm-merge-local.sh failed: $(cat "$case_dir/merge.out")"
+  mkdir -p "$case_dir/data/project/task-x1"
+  printf '#!/bin/sh\necho saved\n' > "$case_dir/data/project/check-recipe.sh"
+  printf '#!/bin/sh\necho detached\n' > "$case_dir/data/project/task-x1/check-recipe.sh"
+  ( cd "$case_dir/wt" && exec bash -c 'trap "git checkout -q --detach; exit 0" TERM; while :; do sleep 1; done' ) &
+  pid=$!
+  disown
+  sleep 0.3
+  kill -0 "$pid" 2>/dev/null || fail "check-recipe-detached: setup shell did not start"
+  run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+  kill -KILL "$pid" 2>/dev/null || true
+  expect_code 0 "$rc" "check-recipe-detached: teardown should succeed"
+  assert_grep "reaping leaked worktree process" "$case_dir/stderr" \
+    "check-recipe-detached: teardown did not reap the shell that detaches HEAD"
+  assert_grep "echo detached" "$case_dir/data/project/check-recipe.sh" \
+    "check-recipe-detached: the merged ship's proposal was not adopted once the reap detached HEAD"
+  pass "teardown adopts a merged ship's check recipe even when the reap detaches the worktree HEAD"
+}
+
 # A ship that never committed anything has no change to land, so a proposal it
 # left must not replace the saved recipe, whichever way its mode lands work.
 test_teardown_adopts_no_check_recipe_from_a_zero_commit_ship() {
@@ -7332,6 +7364,7 @@ fm_test_run_cases \
   test_teardown_adopts_a_landed_ship_check_recipe \
   test_teardown_adopts_no_check_recipe_from_a_pushed_unmerged_ship \
   test_teardown_adopts_a_merged_local_only_check_recipe \
+  test_teardown_adopts_a_merged_check_recipe_after_the_reap_detaches_head \
   test_teardown_adopts_no_check_recipe_from_a_zero_commit_ship \
   test_teardown_without_a_check_recipe_proposal_asks_no_forge \
   test_forced_teardown_adopts_no_check_recipe \
