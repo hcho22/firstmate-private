@@ -1917,7 +1917,8 @@ teardown_has_check_recipe_proposal() {
 # still at its creation point (its oldest reflog entry) has no work of its own
 # to land. The proof reads the task branch's own tip, never the worktree HEAD:
 # once the reap ends the worker's `treehouse get` shell, a Treehouse pool copy
-# detaches and moves its HEAD to the default branch's current tip. A local-only task lands by a fast-forward of the local default branch
+# detaches and moves its HEAD to the default branch's current tip. A local-only
+# task lands by a fast-forward of the local default branch
 # (bin/fm-merge-local.sh); any other task needs a merged PR holding its work or
 # its content already in the default branch or recorded base branch.
 work_reached_default() {
