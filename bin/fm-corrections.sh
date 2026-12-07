@@ -157,10 +157,10 @@ JQ_DEFS='
 def uniq_seen: reduce .[] as $x ([]; if any(.[]; . == $x) then . else . + [$x] end);
 def class_state($c; $threshold):
   [.[] | select(.class == $c)] as $es
-  | ([$es[] | select(.event == "class")] | first) as $def
+  | ([$es[] | select(.event == "class")] | first) as $defn
   | [$es[] | select(.event == "correction")] as $cs
   | ([$es[] | select(.event == "enforce" or .event == "waive")] | last) as $res
-  | {class: $c, known: ($def != null), summary: ($def.summary // ""),
+  | {class: $c, known: ($defn != null), summary: ($defn.summary // ""),
      corrections: ($cs | length),
      projects: ([$cs[].project] | uniq_seen),
      tasks: [$cs[] | .task | select(. != null)],
