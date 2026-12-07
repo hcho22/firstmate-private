@@ -142,6 +142,7 @@ Pi's `/supervision-model` command pins a cheaper model and a shallower reasoning
 
   PR ready for review, captain: https://github.com/you/xyz/pull/42
   (fix flaky login test - risk: low - CI green)
+  proof: none - test-only fix, nothing a user can see changed
 
 > alright merge it
 ```

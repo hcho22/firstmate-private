@@ -104,9 +104,10 @@
 # `done: review <url> uploaded for review`, accepted on the URL alone, or, when
 # spawn recorded a personal backup remote, only once HEAD is on that remote's
 # backup namespace.
-# Every block closes with one line handing the accepted contract and evidence to
-# the risk-recovery skill (fm_risk_recovery_dod_line); on forge=external that
-# line precedes the home's adapter section, which stays last and verbatim.
+# Every block closes with the `## Visible proof` subsection bin/fm-proof-lib.sh
+# owns and then one line handing the accepted contract and evidence to the
+# risk-recovery skill (fm_dod_closing_lines); on forge=external those precede
+# the home's adapter section, which stays last and verbatim.
 # fm_risk_recovery_block renders the seven-field `# Risk and recovery` section a
 # ship brief and a promoted scout carry; .agents/skills/risk-recovery/SKILL.md
 # owns its interpretation.
@@ -165,6 +166,8 @@
 FM_DOD_NM_ROUNDS="$(d=${BASH_SOURCE[0]%/*}; [ "$d" != "${BASH_SOURCE[0]}" ] || d=.; cd "${d:-/}" && pwd)/fm-nm-rounds.sh"
 # shellcheck source=bin/fm-external-review-lib.sh
 . "$(d=${BASH_SOURCE[0]%/*}; [ "$d" != "${BASH_SOURCE[0]}" ] || d=.; cd "${d:-/}" && pwd)/fm-external-review-lib.sh"
+# shellcheck source=bin/fm-proof-lib.sh
+. "$(d=${BASH_SOURCE[0]%/*}; [ "$d" != "${BASH_SOURCE[0]}" ] || d=.; cd "${d:-/}" && pwd)/fm-proof-lib.sh"
 
 fm_brief_worker_role() {  # <state-dir> <task-id> <code-root>
   local state=$1 task_id=$2 root=$3
@@ -518,6 +521,13 @@ Follow the Firstmate `risk-recovery` skill for the accepted contract and evidenc
 EOF
 }
 
+# The common close of every Definition of done: the visible-proof subsection,
+# then the risk-recovery handoff line.
+fm_dod_closing_lines() {  # <mode> <forge> <pr>
+  fm_proof_dod_block "$1" "$2" "$3"
+  fm_risk_recovery_dod_line
+}
+
 # The forge-independent middle of the no-mistakes contract: how a worker drives
 # the pipeline, what `--intent` may carry, and the three firstmate-specific
 # rules. bin/fm-nm-rounds.sh owns what the fix-round cap counts and the
@@ -748,7 +758,7 @@ EOF
       cat <<EOF
 Do NOT run /no-mistakes. A human approves and merges the review; firstmate relays the outcome.
 EOF
-      fm_risk_recovery_dod_line
+      fm_dod_closing_lines "$mode" "$forge" "$pr"
       cat <<EOF
 
 ## Review tool instructions (home configuration)
@@ -789,6 +799,7 @@ EOF
         [ -z "$nm_base" ] || nm_base="This task's base branch is \`$base\`, not the repository default: pass \`--base-branch $base_q\` on every \`no-mistakes axi run\` that starts a run, so the pipeline rebases onto that branch, and open the PR against it with \`--base $base_q\`.
 "
         fm_dod_manual_pr_block "$branch" "$forge_cli" "$draft_check" "$contract_forge$contract_consent$contract_closes" "$nm_base$nm_closes_manual" "$pr_base"
+        fm_dod_closing_lines "$mode" "$forge" "$pr"
         return
       fi
       cat <<EOF
@@ -816,8 +827,8 @@ EOF
       return 1 ;;
   esac
   # The external rail ends with the home's verbatim adapter section, so its
-  # risk handoff line was printed above that section instead.
-  [ "$mode:$forge" = direct-PR:external ] || fm_risk_recovery_dod_line
+  # closing lines were printed above that section instead.
+  [ "$mode:$forge" = direct-PR:external ] || fm_dod_closing_lines "$mode" "$forge" "$pr"
 }
 
 # 0 when <sha> is contained in a ref under <namespace> in <repo>, ignoring
