@@ -108,6 +108,7 @@ data/                personal fleet records; LOCAL, gitignored as a whole
   <Project>/<id>/status.log <Project>/<id>/status.<N>.log <Project>/<id>/children/<child>/...  optional teardown archives; see docs/architecture.md "Task status archives"
   pipeline-spend.jsonl  optional per-task no-mistakes pipeline spend, written only when config/pipeline-spend is present; bin/fm-pipeline-spend.sh owns the schema
   captain-scorebook.jsonl  each question this home put to the captain with firstmate's recommendation and whether his answer matched, plus the kinds he handed to firstmate in this home; bin/fm-scorebook.sh owns the kinds, schema, and grants
+  corrections.jsonl  each correction of a worker's or firstmate's mistake this home recorded by class, plus each recurring class's filed check or note-only waiver; bin/fm-corrections.sh owns the schema and threshold, and the correction-checks skill owns the policy
   pipeline-rounds.jsonl  per-task no-mistakes rounds to pass per step, written at every no-mistakes ship task's cleanup; bin/fm-nm-rounds.sh owns the schema
   pr-follows.json    the captain's explicit PR follow requests and each one's last forge observation, kept across restarts and present only after a follow is added; bin/fm-pr-follow.sh owns the format
 projects/            cloned repos; gitignored; read-only except under hard rule 1's concrete captain-approved project operation exception
