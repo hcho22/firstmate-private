@@ -1,0 +1,9 @@
+ok - branch grant: a TERM stops a grant without waiting on the child it is running, and its cleanup still runs
+ok - branch grant release lock acquisition: failure
+ok - branch grant deactivate lock acquisition: failure
+ok - branch grant activate lock acquisition: failure
+ok - branch grant publish lock acquisition: failure
+ok - branch grant release lock acquisition: success
+ok - branch grant deactivate lock acquisition: success
+ok - branch grant activate lock acquisition: success
+ok - branch grant publish lock acquisition: success

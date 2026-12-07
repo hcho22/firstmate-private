@@ -1,0 +1,7 @@
+not ok - a park stopped in its pause must record the stop and exit 0: stop=still-running
+bash: line 15: 38743 Done                    printf "%s" "$PAYLOAD"
+     38745 Killed: 9               | "$PARK" > "$FM_HOME/park.out" 2>&1 (missing: 'stop=0')
+--- output ---
+stop=still-running
+bash: line 15: 38743 Done                    printf "%s" "$PAYLOAD"
+     38745 Killed: 9               | "$PARK" > "$FM_HOME/park.out" 2>&1

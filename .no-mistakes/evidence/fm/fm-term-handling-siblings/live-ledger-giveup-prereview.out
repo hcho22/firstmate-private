@@ -1,0 +1,6 @@
+arm rc=0
+check: /private/tmp/fm-lab.ledgerbase/state/task.check.sh: merged: https://example.test/pr/7
+released after 21 arm retries
+--- ledger rows:
+arm_pid=5991	watcher_pid=6044	origin=started	started_at=1796664181	ended_at=1796664190	exit_code=unknown	signal=unknown	reason=arm-interrupted	beacon_age=8	lock_before=pid:none|identity:none	lock_after=pid:none|identity:none	successor=none
+VERDICT: spurious arm-interrupted row

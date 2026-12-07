@@ -1,0 +1,1 @@
+ok - branch grant: a TERM stops a grant without waiting on the child it is running, and its cleanup still runs

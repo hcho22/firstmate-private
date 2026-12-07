@@ -1,0 +1,7 @@
+arm rc=0
+check: /private/tmp/fm-lab.ledgerhead/state/task.check.sh: merged: https://example.test/pr/7
+lock never contended/released
+--- ledger rows:
+(no ledger file)
+VERDICT: no false arm-interrupted row
+head arm retries before give-up: 20

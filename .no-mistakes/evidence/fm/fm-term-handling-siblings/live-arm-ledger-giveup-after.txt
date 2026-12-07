@@ -1,0 +1,10 @@
+arm=94346 watcher=94385; a live foreign pid 94872 holds the cycle ledger lock; stopping the watcher so the arm closes its cycle normally
+arm exited rc=143
+/private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-lab.Y4tqpE/drive-giveup.sh: line 16: 94872 Terminated: 15          /bin/sleep 60
+arm's 0.02s lock retries: 20
+--- arm output:
+watcher: started pid=94385 (beacon fresh)
+bin/fm-watch-arm.sh: line 770: 94385 Terminated: 15          "$WATCH" > "$child_out"
+watcher: FAILED - watcher cycle exited 143 without an actionable reason
+--- cycle ledger:
+(no rows - the closing row was dropped on lock give-up)

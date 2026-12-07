@@ -1,0 +1,9 @@
+watcher: started pid=85534 (beacon fresh)
+arm=85471 watcher=85534; sending one TERM to the arm (attach poll is 20s)
+/private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-lab.Y4tqpE/drive-arm.sh: line 16: 85471 Terminated: 15          env -u NO_MISTAKES_GATE -u FM_GATE_REFUSE_BYPASS -u FM_ROOT_OVERRIDE -u FM_STATE_OVERRIDE -u FM_DATA_OVERRIDE -u FM_CONFIG_OVERRIDE -u FM_PROJECTS_OVERRIDE FM_HOME="$LAB" FM_ARM_ATTACH_POLL=20 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 bin/fm-watch-arm.sh > "$LAB/arm.out" 2>&1
+arm exited rc=143 after .33s
+watcher 85534 stopped
+--- cycle ledger:
+arm_pid=85471	watcher_pid=85534	origin=started	started_at=1796664541	ended_at=1796664544	exit_code=unknown	signal=unknown	reason=arm-interrupted	beacon_age=2	lock_before=pid:85534|identity:Mon Dec  7 17:29:01 2026     bash /Users/hcho/.no-mistakes/worktrees/5e4a80ba0eae/01M98QEFDCVQVY9G57SMB9P1XG/bin/fm-watch.sh	lock_after=pid:none|identity:none	successor=none
+--- leftover child output files:
+none

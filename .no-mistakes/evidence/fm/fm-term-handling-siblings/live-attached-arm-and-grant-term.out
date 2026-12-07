@@ -1,0 +1,13 @@
+== A) attached arm
+watcher=89522
+arm2 said: watcher: attached pid=89522 (beacon 2s)
+attached arm2 exit rc=143 after .370s from one TERM
+watcher(89522) still alive=yes; arm1 still alive=yes
+. .. .fm-meta-index.lg23fv .inactive-outcome-reconcile .last-check .last-heartbeat .last-watcher-beat .secondmate-liveness-tick .watch-arm-output.JYwfE1 .watch-cycle-exits.log .watch.lock .watch.lock.owner.89522.12837.10905.5zKjSU demo.meta home-summary.json terminal-outcomes 
+arm_pid=90821	watcher_pid=89522	origin=attached	started_at=1796664107	ended_at=1796664108	exit_code=unknown	signal=unknown	reason=arm-interrupted	beacon_age=3	lock_before=pid:89522|identity:Mon Dec  7 17:21:44 2026     bash /Users/hcho/.no-mistakes/worktrees/5e4a80ba0eae/01M98QEFDCVQVY9G57SMB9P1XG/bin/fm-watch.sh	lock_after=pid:89522|identity:Mon Dec  7 17:21:44 2026     bash /Users/hcho/.no-mistakes/worktrees/5e4a80ba0eae/01M98QEFDCVQVY9G57SMB9P1XG/bin/fm-watch.sh	successor=none
+arm1 stopped rc=143, watcher alive=no
+== B) wake grant blocked on a held queue lock
+grant alive while lock held=yes
+grant exit rc=143 after .029s from one TERM; output: 
+grant owner record written: no; tmp records: 
+foreign lock holder untouched: yes

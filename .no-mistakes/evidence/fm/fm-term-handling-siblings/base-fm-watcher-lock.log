@@ -1,0 +1,2 @@
+ok - disposable watcher refuses inherited state outside its marked lab
+not ok - term blocked arm: the arm stopped only after its blocked child returned

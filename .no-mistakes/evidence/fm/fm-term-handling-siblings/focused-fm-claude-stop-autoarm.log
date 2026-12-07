@@ -1,0 +1,2 @@
+ok - auto-arm: TERM while parked on the host stops it and commits a durable failure that rewakes
+ok - auto-arm: a host that died without a close is retried, then reported as a failure

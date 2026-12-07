@@ -1,0 +1,11 @@
+lab=/private/tmp/fm-lab.IkF2PL bash=3.2.57(1)-release
+watcher: started pid=72109 (beacon fresh)
+before TERM: arm alive=yes watcher(72109) alive=yes
+lock: 72109
+/Users/hcho/.no-mistakes/evidence/01M98QEFDCVQVY9G57SMB9P1XG/live-watch-arm-term.sh: line 26: 72043 Terminated: 15          env -u NO_MISTAKES_GATE -u FM_GATE_REFUSE_BYPASS -u FM_ROOT_OVERRIDE -u FM_STATE_OVERRIDE -u FM_DATA_OVERRIDE -u FM_CONFIG_OVERRIDE -u FM_PROJECTS_OVERRIDE FM_HOME="$LAB" FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 "$WT/bin/fm-watch-arm.sh" > "$LAB/arm.out" 2>&1
+arm exit rc=143 after .816s from one TERM
+after: watcher(72109) alive=no
+lock left: none
+temp outputs left: 0
+--- cycle ledger:
+arm_pid=72043	watcher_pid=72109	origin=started	started_at=1796664006	ended_at=1796664010	exit_code=unknown	signal=unknown	reason=arm-interrupted	beacon_age=3	lock_before=pid:72109|identity:Mon Dec  7 17:20:06 2026     bash /Users/hcho/.no-mistakes/worktrees/5e4a80ba0eae/01M98QEFDCVQVY9G57SMB9P1XG/bin/fm-watch.sh	lock_after=pid:none|identity:none	successor=none
