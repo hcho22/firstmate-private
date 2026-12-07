@@ -158,6 +158,9 @@ cleanup_all() {
   for id in slow fail hookfail gated second held refused ceiling; do
     rm -rf "/tmp/fm-hthw-$id-$$" "/tmp/fm-hthw-$id-$$+"*
   done
+  # The worker guard leaves its hooks folder read-only, so restore write
+  # permission or rm cannot empty it.
+  chmod -R u+w "$TMP_ROOT" 2>/dev/null || true
   rm -rf "$TMP_ROOT"
   exit "$status"
 }
@@ -275,7 +278,9 @@ hold_presentation_lock() {
     fm_backend_herdr_presentation_session_lock_path "$1"
   ' "$ROOT" "$HERDR_LAB_SESSION") || fail "could not resolve the lab session presentation lock"
   rm -f "$CONTROL/lock-held" "$CONTROL/lock-release"
-  ROOT="$ROOT" LOCK="$lock" CONTROL="$CONTROL" bash -c '
+  # FM_HOME keeps fm-wake-lib's home-anchored state/ in the lab home rather
+  # than creating one under the code root.
+  FM_HOME="$HOME_DIR" ROOT="$ROOT" LOCK="$lock" CONTROL="$CONTROL" bash -c '
     . "$ROOT/bin/fm-wake-lib.sh"
     fm_lock_try_acquire "$LOCK" || exit 1
     : > "$CONTROL/lock-held"
