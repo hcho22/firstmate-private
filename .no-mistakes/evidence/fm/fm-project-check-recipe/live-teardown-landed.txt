@@ -1,0 +1,21 @@
+=== 3. land port-b into local main through fm-merge-local.sh, then tear it down
+merged fm/port-b into local main (0871175d87233e8f598d22574b1b79ba64b1229e -> 1544dd8) in $LAB/projects/webapp
+merge exit=0
+1544dd8 Require --port argument; drop WEBAPP_PORT env var
+0871175 Add GET /health endpoint returning ok
+1cd6fbb init
+fm-gate-refuse: gate agent lifecycle permitted only against lab home $LAB
+teardown port-b complete (window fm-lab-none:fm-port-b, worktree $LAB/wt-port-b)
+Backlog: port-b just finished (this home keeps no markdown backlog at $LAB/data/backlog.md). Update $LAB/data/backlog.md - move port-b to Done, keep Done to the 10 most recent, then re-scan Queued and dispatch only work whose blockers are gone and date is due.
+teardown exit=0
+--- data/webapp after
+-rwx------@ 1 hcho  staff  2095 Dec  6 23:00 check-recipe.sh
+-rwxr-xr-x@ 1 hcho  staff  1826 Dec  6 22:58 check-recipe.sh.prev
+check-recipe.sh.adopted
+--- saved recipe now equals port-b's proposal?
+yes
+--- previous recipe kept?
+yes
+--- adopt again (idempotent)
+task port-b proposed no check recipe; nothing to adopt
+exit=0

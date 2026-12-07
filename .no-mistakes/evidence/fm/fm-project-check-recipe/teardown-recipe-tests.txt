@@ -1,0 +1,8 @@
+1..6
+ok - teardown adopts a landed ship's proposed check recipe as its project's recipe
+ok - teardown adopts no check recipe from a pushed but unmerged ship
+ok - teardown adopts a merged local-only ship's proposed check recipe
+ok - teardown adopts no check recipe from a ship with no commits of its own
+ok - teardown without a check recipe proposal asks no forge whether the work landed
+ok - a forced teardown adopts no check recipe from discarded work
+FM_TEST_COMPLETE

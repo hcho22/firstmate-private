@@ -1,0 +1,24 @@
+Warning: no stdin data received in 3s, proceeding without it. If piping from a slow command, redirect stdin explicitly: < /dev/null to skip, or wait longer.
+Warning: this sign-in ends between 2026-12-10 and 2026-12-13 (in 3 days at the earliest). Renewing it does not move those dates. Run claude auth login before then, or use claude setup-token for unattended jobs.
+`server.py` now takes its port only from a required `--port` argument, and the change is committed on `fm/port-b` as `1544dd8` (not pushed).
+
+**What changed**
+- In `server.py`, the `WEBAPP_PORT` environment variable and the 8765 default are gone. The port is read with `argparse`.
+- Running it without `--port`, even with `WEBAPP_PORT` set, prints a usage error and exits with code 2. A port that isn't a number gets the same exit code.
+- I added one line to `README.md` showing how to run it: `python3 server.py --port 8765`.
+- I left the Claude co-author line out of the commit message, because your global CLAUDE.md says not to add one.
+
+**How I launched and checked it**
+- The saved check recipe starts the server through `WEBAPP_PORT`, so it no longer works with this change. I left it untouched and wrote the new version to `port-b/check-recipe.sh` instead. It takes `check-recipe.sh [--port PORT]` (default 8765) and passes the port to the server.
+- I started the server with `--port 18766` using that new recipe. `/` returned 200 with `<h1>Webapp home</h1>` and `/health` returned 200 with `ok`.
+- I also ran the server with no `--port`, and with only `WEBAPP_PORT` set. Both exited with code 2.
+- I stopped the server with `check-recipe.sh stop <PID>`. The worktree is clean.
+
+**Files written outside the worktree** (all in `/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T//fm-lab.oe0NNm/data/webapp/port-b/`)
+- `check-recipe.sh`: the new recipe, which replaces the saved one when this change lands.
+- `home.txt`: the full response from `/`.
+- `health.txt`: the full response from `/health`.
+- `process.txt`: the running process, showing `python3 server.py --port 18766`.
+- `missing-port.txt`: the error output and exit codes when `--port` is missing.
+
+The server also wrote a temporary log to `$TMPDIR/webapp-server.2YCmXY`.

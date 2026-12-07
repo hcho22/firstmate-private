@@ -1,0 +1,14 @@
+Warning: this sign-in ends between 2026-12-10 and 2026-12-13 (in 3 days at the earliest). Renewing it does not move those dates. Run claude auth login before then, or use claude setup-token for unattended jobs.
+I added `GET /health` to the web app, checked it in the running app, and committed it on `fm/health-a` (commit `0871175`, not pushed).
+
+**Change:** a `/health` branch in the request handler in `server.py`. It returns HTTP 200 with the body `ok` as plain text.
+
+**How I launched and checked it:**
+- There was no saved check recipe, so I wrote one. It starts `python3 server.py` from the worktree root in the background on `WEBAPP_PORT` (default 8765), waits until the server answers, and prints the URL, the process ID and the log path. Running it as `check-recipe.sh stop <PID>` shuts the server down.
+- With the server running, `curl -i http://127.0.0.1:8765/health` returned `HTTP/1.0 200 OK`, `Content-Type: text/plain`, `Content-Length: 2` and the body `ok`.
+- I also checked that `/` still returns 200 and an unknown path still returns 404, then stopped the server.
+
+**Files written outside the worktree:**
+- `/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-lab.oe0NNm/data/webapp/check-recipe.sh`: the new saved recipe. My change doesn't alter how the app launches, so I saved it there rather than as a task-folder proposal.
+- `/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-lab.oe0NNm/data/webapp/health-a/health-response.txt`: the captured `/health` response (headers and body).
+- The recipe also writes a server log to a temp file each time it runs (`$TMPDIR/webapp-server.*`). Two such logs are left over from my runs.

@@ -1,0 +1,19 @@
+=== saved recipe sha before
+53a46bd5c3513f399e26a72f27dc9978f9ed3a55  $LAB/data/webapp/check-recipe.sh
+=== 1. teardown port-b while its commit is NOT merged into local main
+fm-gate-refuse: gate agent lifecycle permitted only against lab home $LAB
+REFUSED: local-only worktree $LAB/wt-port-b has work not yet merged into main and not on any remote.
+commits not yet on main:
+1544dd8 Require --port argument; drop WEBAPP_PORT env var
+Merge the branch into local main first (bin/fm-merge-local.sh after the captain approves), or push to a fork/remote, or get the captain's explicit OK to discard, then --force.
+exit=1
+53a46bd5c3513f399e26a72f27dc9978f9ed3a55  $LAB/data/webapp/check-recipe.sh
+check-recipe.sh
+=== 2. zero-commit ship zc-c with a proposal
+fm-gate-refuse: gate agent lifecycle permitted only against lab home $LAB
+teardown zc-c complete (window fm-lab-none:fm-zc-c, worktree $LAB/wt-zc-c)
+Backlog: zc-c just finished (this home keeps no markdown backlog at $LAB/data/backlog.md). Update $LAB/data/backlog.md - move zc-c to Done, keep Done to the 10 most recent, then re-scan Queued and dispatch only work whose blockers are gone and date is due.
+exit=0
+53a46bd5c3513f399e26a72f27dc9978f9ed3a55  $LAB/data/webapp/check-recipe.sh
+check-recipe.sh
+$LAB/wt-zc-c

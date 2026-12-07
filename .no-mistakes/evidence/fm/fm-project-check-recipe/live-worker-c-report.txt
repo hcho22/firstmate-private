@@ -1,0 +1,12 @@
+Warning: this sign-in ends between 2026-12-10 and 2026-12-13 (in 3 days at the earliest). Renewing it does not move those dates. Run claude auth login before then, or use claude setup-token for unattended jobs.
+I added `GET /about` and it works in the running app: it returns HTTP 200 with `<h1>About webapp</h1>`.
+
+- **Change:** a new `/about` branch in `server.py` that sends `Content-Type: text/html` and a `Content-Length`. It's committed on `fm/about-c` as `cb5ab8a` "Add GET /about page", and not pushed.
+- **Launch:** I ran the saved check recipe from the worktree root with `'/private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-lab.oe0NNm/data/webapp/check-recipe.sh' --port 18773`. It ran `python3 server.py --port 18773`.
+- **Check:** `curl -sS -i http://127.0.0.1:18773/about` came back `HTTP/1.0 200 OK` with the expected body. I also requested `/` and it still returns 200. Then I stopped the server with `check-recipe.sh stop <PID>`.
+- **Recipe:** it worked without changes, so I didn't edit it or write a new one.
+
+Files I wrote outside the worktree:
+- `/private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-lab.oe0NNm/data/webapp/about-c/about.txt` (the full `/about` response with headers)
+- `/private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-lab.oe0NNm/data/webapp/about-c/home.txt` (the `/` response)
+- The recipe also created a temporary server log at `/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/webapp-server.A2ZXFA`.
