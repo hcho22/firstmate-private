@@ -297,7 +297,7 @@ test_single_flight_claim_admits_one_park() {
 # the park did not wait for it. A stop in that pause still records the park
 # interrupted, stops its arm, and releases its claim.
 test_term_stops_a_park_blocked_in_a_child() {
-  local home out fakebin blocked
+  local home out fakebin blocked armpid deadline
   [ "$FM_TEST_STUB_MAX_BLOCK_SECONDS" -gt 60 ] \
     || fail "fixture: the blocked sleep must outlast the 60-second exit wait, got ${FM_TEST_STUB_MAX_BLOCK_SECONDS}s"
   home=$(make_home term-blocked-child opted-in)
@@ -323,7 +323,7 @@ SH
     park=$!
     printf "%s\n" "$park" > "$FM_HOME/block-park"
     deadline=$((SECONDS + 60))
-    until [ -s "$FM_HOME/park-blocked" ]; do
+    until [ -s "$FM_HOME/park-blocked" ] && [ -s "$FM_HOME/arm-ran" ]; do
       [ "$SECONDS" -lt "$deadline" ] || { echo "park never paused"; break; }
       sleep 0.05
     done
@@ -337,14 +337,17 @@ SH
     fi
   ' PATH="$fakebin:$PATH" 2>&1)
   blocked=$(cat "$home/park-blocked" 2>/dev/null)
-  assert_not_contains "$out" "park never paused" "fixture: the park never waited on its blocked pause: $out"
+  armpid=$(sed -n 's/^pid=\([0-9]*\).*/\1/p' "$home/arm-ran" 2>/dev/null)
+  assert_not_contains "$out" "park never paused" "fixture: the park never waited on its blocked pause with its arm running: $out"
   kill -0 "$blocked" 2>/dev/null || fail "the park stopped only after its blocked pause returned: $out"
   kill -TERM "$blocked" 2>/dev/null || true
+  # The arm still holds, so only the stopped park's cleanup can have ended it.
+  deadline=$((SECONDS + 10))
+  while kill -0 "$armpid" 2>/dev/null && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.05; done
+  kill -0 "$armpid" 2>/dev/null && { rm -f "$home/arm-hold"; fail "a stopped park must stop its arm"; }
   rm -f "$home/arm-hold"
   assert_contains "$out" "stop=0" "a park stopped in its pause must record the stop and exit 0: $out"
   assert_equals interrupted "$(outcome "$home")" "a park stopped in its pause must record itself interrupted"
-  kill -0 "$(sed -n 's/^pid=\([0-9]*\).*/\1/p' "$home/arm-ran")" 2>/dev/null \
-    && fail "a stopped park must stop its arm"
   assert_absent "$home/state/.codex-park.lock" "a stopped park must release its claim"
   pass "a TERM stops a park without waiting on the child it is running, and records it interrupted"
 }
