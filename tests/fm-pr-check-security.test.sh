@@ -5295,6 +5295,8 @@ test_teardown_cannot_race_authority_consumption() {
   [ -f "$state/task-a.merge-authority" ] && authority_kept=1 || authority_kept=0
   : > "$dir/poll-release"
   [ "$rc" -ne 0 ] || fail "teardown race: cleanup crossed the active poll transaction"
+  assert_grep "another lifecycle action is already running for task task-a" "$dir/teardown.err" \
+    "teardown race: cleanup must refuse on the poll transaction's lifecycle lock"
   [ "$authority_kept" -eq 1 ] \
     || fail "teardown race: refused cleanup removed persisted authority"
   rc=0

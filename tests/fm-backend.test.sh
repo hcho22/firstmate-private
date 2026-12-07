@@ -48,6 +48,15 @@ fresh_spawn_home() {
   mktemp -d "$TMP_ROOT/user-home.XXXXXX"
 }
 
+# A throwaway Firstmate home for one spawn. fm-spawn anchors the shared project
+# lock in its home's state directory, and the code root is no case's home: a
+# fresh checkout has no state/ there, and concurrent lanes would share it.
+fresh_fm_home() {
+  local home
+  home=$(mktemp -d "$TMP_ROOT/fm-home.XXXXXX") || return 1
+  mkdir -p "$home/state" && printf '%s\n' "$home"
+}
+
 # Ambient Herdr-app/hc markers are scrubbed for the whole suite: a developer
 # running these tests inside a real hc terminal, or beside a live Herdr.app
 # window on this host, would otherwise leak an app detection into the many
@@ -1826,7 +1835,7 @@ test_spawn_refuses_unknown_fm_backend_env() {
 }
 
 test_spawn_default_backend_writes_no_meta_field() {
-  local proj wt data id state config out home
+  local proj wt data id state config out home fm_home
   proj="$TMP_ROOT/nobackend-project"; wt="$TMP_ROOT/nobackend-wt"; data="$TMP_ROOT/nobackend-data"
   id="nobackendz3"
   fm_git_worktree "$proj" "$wt" "fm/$id"
@@ -1837,7 +1846,8 @@ test_spawn_default_backend_writes_no_meta_field() {
   mkdir -p "$state" "$config"
 
   home=$(fresh_spawn_home) || fail "could not create a throwaway HOME"
-  out=$(PATH="$fb:$PATH" FM_ROOT_OVERRIDE="$ROOT" HOME="$home" CLAUDE_CONFIG_DIR='' \
+  fm_home=$(fresh_fm_home) || fail "could not create a throwaway Firstmate home"
+  out=$(PATH="$fb:$PATH" FM_ROOT_OVERRIDE="$ROOT" FM_HOME="$fm_home" HOME="$home" CLAUDE_CONFIG_DIR='' \
     FM_STATE_OVERRIDE="$state" FM_DATA_OVERRIDE="$data" FM_CONFIG_OVERRIDE="$config" \
     FM_PROJECTS_OVERRIDE="$TMP_ROOT/unused-projects" FM_SPAWN_NO_GUARD=1 TMUX="fake,1,0" \
     FM_TMUX_LOG="$TMP_ROOT/nobackend.log" \
@@ -1850,7 +1860,7 @@ test_spawn_default_backend_writes_no_meta_field() {
 }
 
 test_spawn_explicit_backend_flag_beats_autodetect_herdr_env() {
-  local proj wt data id state config out fb home
+  local proj wt data id state config out fb home fm_home
   proj="$TMP_ROOT/explicit-backend-project"; wt="$TMP_ROOT/explicit-backend-wt"; data="$TMP_ROOT/explicit-backend-data"
   id="explicitbackendz4"
   fm_git_worktree "$proj" "$wt" "fm/$id"
@@ -1862,7 +1872,8 @@ test_spawn_explicit_backend_flag_beats_autodetect_herdr_env() {
   # HERDR_ENV=1 is present (as if firstmate itself were running under herdr),
   # but an explicit --backend tmux flag must still win outright.
   home=$(fresh_spawn_home) || fail "could not create a throwaway HOME"
-  out=$(PATH="$fb:$PATH" FM_ROOT_OVERRIDE="$ROOT" HOME="$home" CLAUDE_CONFIG_DIR='' \
+  fm_home=$(fresh_fm_home) || fail "could not create a throwaway Firstmate home"
+  out=$(PATH="$fb:$PATH" FM_ROOT_OVERRIDE="$ROOT" FM_HOME="$fm_home" HOME="$home" CLAUDE_CONFIG_DIR='' \
     FM_STATE_OVERRIDE="$state" FM_DATA_OVERRIDE="$data" FM_CONFIG_OVERRIDE="$config" \
     FM_PROJECTS_OVERRIDE="$TMP_ROOT/unused-projects" FM_SPAWN_NO_GUARD=1 TMUX="fake,1,0" HERDR_ENV=1 \
     FM_TMUX_LOG="$TMP_ROOT/explicit-backend.log" \
@@ -1875,7 +1886,7 @@ test_spawn_explicit_backend_flag_beats_autodetect_herdr_env() {
 }
 
 test_spawn_autodetect_nesting_resolves_tmux_silently() {
-  local proj wt data id state config out fb home
+  local proj wt data id state config out fb home fm_home
   proj="$TMP_ROOT/nest-project"; wt="$TMP_ROOT/nest-wt"; data="$TMP_ROOT/nest-data"
   id="nestbackendz5"
   fm_git_worktree "$proj" "$wt" "fm/$id"
@@ -1890,7 +1901,8 @@ test_spawn_autodetect_nesting_resolves_tmux_silently() {
   # fm_backend_name, must resolve this to tmux and stay completely silent about
   # it (today's default path, byte-identical).
   home=$(fresh_spawn_home) || fail "could not create a throwaway HOME"
-  out=$(PATH="$fb:$PATH" FM_ROOT_OVERRIDE="$ROOT" HOME="$home" CLAUDE_CONFIG_DIR='' \
+  fm_home=$(fresh_fm_home) || fail "could not create a throwaway Firstmate home"
+  out=$(PATH="$fb:$PATH" FM_ROOT_OVERRIDE="$ROOT" FM_HOME="$fm_home" HOME="$home" CLAUDE_CONFIG_DIR='' \
     FM_STATE_OVERRIDE="$state" FM_DATA_OVERRIDE="$data" FM_CONFIG_OVERRIDE="$config" \
     FM_PROJECTS_OVERRIDE="$TMP_ROOT/unused-projects" FM_SPAWN_NO_GUARD=1 TMUX="fake,1,0" HERDR_ENV=1 \
     FM_TMUX_LOG="$TMP_ROOT/nest.log" \

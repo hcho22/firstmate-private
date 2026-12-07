@@ -6,19 +6,21 @@
 # real worker processes, and the fixed-cap path compared byte for byte against
 # a baseline revision.
 #
-# Deterministic cases inject their memory reading through the probe seams the
-# unit suites use, so they pass on any host whatever its free memory: on macOS
-# a fake sysctl answers hw.memsize and kern.memorystatus_level (every other key
-# goes to the real sysctl), and on Linux FM_PROC_ROOT_OVERRIDE points at a tree
-# whose meminfo is a fixture and whose other entries link to the real /proc
-# (process ids are left out, so identity checks fall back to ps), and a failing
-# powershell.exe keeps a WSL2 run off the live Windows host view. They also
-# drive power through a fake pmset and a fixture /sys power_supply, and fake
-# getconf (64 cores, so this host's own load never binds) and df (a fixed free
-# disk); the spawn path, the watcher, the lock, and the backlog are real. The
-# idle-reclaim case keeps the real process table and real memory, since it
-# judges real workers and never depends on room. Only the opt-in live case
-# reads this host's real memory for admission.
+# Deterministic cases inject every host reading the verdict depends on through
+# the probe seams the unit suites use, so they pass on any host whatever its
+# free memory, load, or pressure: on macOS a fake sysctl answers hw.memsize,
+# kern.memorystatus_level, vm.loadavg, and kern.memorystatus_vm_pressure_level
+# (every other key goes to the real sysctl) and a fake vm_stat reports no
+# swap-ins, and on Linux FM_PROC_ROOT_OVERRIDE points at a tree whose meminfo,
+# loadavg, vmstat, and pressure stall files are calm fixtures and whose other
+# entries link to the real /proc (process ids are left out, so identity checks
+# fall back to ps), and a failing powershell.exe keeps a WSL2 run off the live
+# Windows host view. They also drive power through a fake pmset and a fixture
+# /sys power_supply, and fake getconf (64 cores) and df (a fixed free disk); the
+# spawn path, the watcher, the lock, and the backlog are real. The idle-reclaim
+# case keeps the real process table and real memory, since it judges real
+# workers and never depends on room. Only the opt-in live case reads this
+# host's real memory, load, and pressure for admission.
 #
 # Opt-in live cases (FM_TEST_LANE_LIVE_LOAD=1, or FM_LIVE=1) use only real
 # probes: they load this host's CPU with niced busy loops (and optionally a
@@ -137,22 +139,36 @@ SH
     add_item "$home" "$id"
   done
   # Injected memory: a 100 GB host, so the macOS memory level is the GB available.
+  # A calm host: light load, normal memory pressure, and no swap-ins, so this
+  # host's own load and pressure never close a gate or bind the budget.
   cat > "$fakebin/sysctl" <<SH
 #!/usr/bin/env bash
 case "\${2:-}" in
   hw.memsize) echo 107374182400 ;;
   kern.memorystatus_level) cat "$case_dir/v/avail_gb" ;;
+  vm.loadavg) echo "{ 0.50 0.50 0.50 }" ;;
+  kern.memorystatus_vm_pressure_level) echo 1 ;;
   *) exec /usr/sbin/sysctl "\$@" ;;
 esac
 SH
-  chmod +x "$fakebin/sysctl"
-  mkdir -p "$case_dir/proc"
+  printf '#!/usr/bin/env bash\necho "Pages free: 1000."\necho "Swapins: 0."\necho "Swapouts: 0."\n' > "$fakebin/vm_stat"
+  chmod +x "$fakebin/sysctl" "$fakebin/vm_stat"
+  mkdir -p "$case_dir/proc/pressure"
   if [ -d /proc ] && [ -r /proc/loadavg ]; then
     for e in /proc/*; do
       n=${e##*/}
-      case "$n" in meminfo|*[!0-9]*) [ "$n" = meminfo ] || ln -s "$e" "$case_dir/proc/$n" 2>/dev/null ;; esac
+      case "$n" in
+        meminfo|loadavg|vmstat|pressure) ;;
+        *[!0-9]*) ln -s "$e" "$case_dir/proc/$n" 2>/dev/null ;;
+      esac
     done
   fi
+  printf '0.50 0.50 0.50 1/100 1\n' > "$case_dir/proc/loadavg"
+  printf 'pswpin 0\npswpout 0\n' > "$case_dir/proc/vmstat"
+  for n in cpu memory io; do
+    printf 'some avg10=0.00 avg60=0.00 avg300=0.00 total=0\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0\n' \
+      > "$case_dir/proc/pressure/$n"
+  done
   set_mem "$case_dir" 13
   set_power "$case_dir" ac
   printf '%s\n' "$case_dir"
