@@ -1,0 +1,2 @@
+not ok - the Full suite failure must name the macOS lane for result 'failure', got:
+::error::A full-suite job failed or was cancelled; see the failed jobs in this run.

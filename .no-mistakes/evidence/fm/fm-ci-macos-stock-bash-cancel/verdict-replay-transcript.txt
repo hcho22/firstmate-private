@@ -1,0 +1,32 @@
+=== commit 2d02c000, macos-stock-bash result='success' -> exit 0
+Full suite passed.
+=== commit 2d02c000, macos-stock-bash result='cancelled' -> exit 1
+::error::A full-suite job failed or was cancelled; see the failed jobs in this run.
+=== commit 2d02c000, macos-stock-bash result='failure' -> exit 1
+::error::A full-suite job failed or was cancelled; see the failed jobs in this run.
+=== commit 2d02c000, macos-stock-bash result='' -> exit 0
+Full suite passed.
+=== commit 2d02c000, macos-stock-bash result='abandoned' -> exit 0
+Full suite passed.
+=== commit 2d02c000, macos-stock-bash result='skipped' -> exit 0
+Full suite passed.
+=== commit 96e0df3c, macos-stock-bash result='success' -> exit 0
+Full suite passed.
+=== commit 96e0df3c, macos-stock-bash result='cancelled' -> exit 1
+macos-stock-bash: cancelled
+::error::Full-suite job macos-stock-bash did not succeed (result: cancelled); see that job in this run.
+=== commit 96e0df3c, macos-stock-bash result='failure' -> exit 1
+macos-stock-bash: failure
+::error::Full-suite job macos-stock-bash did not succeed (result: failure); see that job in this run.
+=== commit 96e0df3c, macos-stock-bash result='' -> exit 1
+macos-stock-bash: no result
+::error::Full-suite job macos-stock-bash did not succeed (result: none); see that job in this run.
+=== commit 96e0df3c, macos-stock-bash result='abandoned' -> exit 1
+macos-stock-bash: abandoned
+::error::Full-suite job macos-stock-bash did not succeed (result: abandoned); see that job in this run.
+=== commit 96e0df3c, macos-stock-bash result='skipped' -> exit 1
+macos-stock-bash: skipped
+::error::Full-suite job macos-stock-bash did not succeed (result: skipped); see that job in this run.
+=== commit 96e0df3c, macos skipped + FM_CI_SKIP_MACOS=1 -> exit 0
+macos-stock-bash: skipped
+Full suite passed.
