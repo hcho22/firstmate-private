@@ -185,8 +185,10 @@
 # 3.2), while durable timestamps still use epoch time. This is not a portable
 # monotonic-clock guarantee. Arm exit probes use ordinary 0.5-second child
 # sleeps within the unchanged POLL-cadence maintenance and boundary checks;
-# close observation and a shell-only caught signal may wait that interval plus
-# work/scheduling time. No stop-signal disposition or cleanup bound changes.
+# close observation and a caught INT may wait that interval plus
+# work/scheduling time. HUP and TERM keep bash's native fatal-signal handling,
+# which runs the EXIT cleanup and then ends the host by that signal (the
+# comment at the traps below owns why).
 # FM_TEST_SUPERVISION_HOST_CLOCK names a file holding the park's elapsed
 # seconds, which the park and turn boundary checks read in place of SECONDS
 # only when FM_TEST_SEAM=1; tests/lib.sh arms the marker for isolated suites.
@@ -1238,9 +1240,13 @@ attended_acceptor() {  # <first-reason-line>
 if ! host_still_owner; then
   stand_down "this session does not own supervision"
 fi
+# HUP and TERM keep bash's native fatal-signal handling: it runs cleanup through
+# the EXIT trap, then the host dies of that signal, which its owner reads as a
+# status above 128 (OUTPUT). A trap body such as 'exit 143' is not reliable:
+# bash 5.2 can consume the signal without running it (watcher_stop_signals in
+# bin/fm-watch.sh owns why), which left a stopped host parked on its arm. INT
+# keeps its trap because bash ignores a direct SIGINT while a child runs.
 trap cleanup EXIT
-trap 'exit 129' HUP
-trap 'exit 143' TERM
 trap 'exit 130' INT
 activate || { echo "supervision-host stood down: the host record could not be written"; exit 0; }
 log_line "start	gen=$GEN	primary=$PRIMARY"

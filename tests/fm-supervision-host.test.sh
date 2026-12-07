@@ -102,6 +102,52 @@ test_host_stopped_right_after_a_handled_wake_exits_and_frees_the_queue() {
 }
 
 
+# A stopper sends one TERM and waits for the host to go, so TERM must end it
+# whatever it is doing. A TERM trap body cannot promise that: bash runs it
+# only after the child the host waits on returns, and bash 5.2 can drop it
+# outright (the stop-signal comment in bin/fm-supervision-host.sh), which left
+# a CI host parked after its TERM. The host's park sleep here blocks past the
+# exit wait, so only a TERM honored mid-child stops the host inside it, and
+# that sleep still running once the host is gone proves the host did not wait
+# for it; the stopped watcher and removed record prove its cleanup still ran.
+test_term_stops_a_host_blocked_in_a_child() {
+  local home pid watcher blocked
+  [ "$FM_TEST_STUB_MAX_BLOCK_SECONDS" -gt 60 ] \
+    || fail "fixture: the blocked sleep must outlast the 60-second exit wait, got ${FM_TEST_STUB_MAX_BLOCK_SECONDS}s"
+  home=$(make_home term-blocked-child attended)
+  cat > "$home/fakebin/sleep" <<'SH'
+#!/bin/bash
+pid=''
+if [ "${1:-}" = 0.5 ] && [ -f "$FM_HOME/block-host" ] && [ ! -e "$FM_HOME/host-blocked" ]; then
+  IFS= read -r pid < "$FM_HOME/block-host" || true
+  if [ "$PPID" = "$pid" ]; then
+    printf '%s\n' "$$" >> "$FM_HOME/orphan-pid"
+    : > "$FM_HOME/host-blocked"
+    exec /bin/sleep "$FM_TEST_STUB_MAX_BLOCK_SECONDS"
+  fi
+fi
+exec /bin/sleep "$@"
+SH
+  chmod +x "$home/fakebin/sleep"
+  start_host "$home"
+  wait_until 150 watcher_live "$home" || fail "term blocked: the host never started a watcher cycle: $(cat "$home/host.out")"
+  pid=$(awk -F '\t' '$1 == "host" { print $2; exit }' "$home/state/.supervision-host")
+  [ -n "$pid" ] || fail "term blocked: no recorded host"
+  watcher=$(cat "$home/state/.watch.lock/pid")
+  printf '%s\n' "$pid" > "$home/block-host"
+  wait_until_deadline 60 test -e "$home/host-blocked" || fail "term blocked: the parked host never waited on its blocked sleep"
+  blocked=$(head -n 1 "$home/orphan-pid")
+  kill -TERM "$pid"
+  wait_until_deadline 60 host_exited "$home" \
+    || fail "term blocked: the host did not stop within 60s of TERM while it waited on a child"
+  kill -0 "$blocked" 2>/dev/null || fail "term blocked: the host stopped only after its blocked child returned"
+  expect_code 143 "$(cat "$home/host.rc")" "a TERMed host must exit 143"
+  wait_until_deadline 60 pid_gone "$watcher" || fail "term blocked: the stopped host left its watcher running"
+  assert_absent "$home/state/.supervision-host" "term blocked: the stopped host left its record"
+  pass "host: a TERM stops a parked host without waiting on the child it is running, and its cleanup still runs"
+}
+
+
 # A wrapper may launch the engine in another time zone than the host's (one
 # observed wrapper exports a TZ the main session's hooks never see). The
 # process-table identity that ties the branch grant to the host must read the
@@ -922,6 +968,7 @@ run_cases_stopping_homes \
   test_park_exit_probe_uses_half_second_child_sleeps \
   test_attended_routine_wake_is_handled_on_the_engine_and_stays_off_main \
   test_host_stopped_right_after_a_handled_wake_exits_and_frees_the_queue \
+  test_term_stops_a_host_blocked_in_a_child \
   test_engine_in_another_time_zone_handles_its_granted_rows \
   test_attended_captain_outcome_reaches_main_through_branch_outcomes \
   test_captain_leaving_mid_turn_keeps_its_captain_outcome_for_the_return \
