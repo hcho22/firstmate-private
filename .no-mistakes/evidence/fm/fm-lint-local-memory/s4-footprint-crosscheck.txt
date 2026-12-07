@@ -1,0 +1,9 @@
+pid=36712 (perl holding a 300 MiB string)
+--- watchdog footprint read (same syscall as bin/fm-lint.sh):
+rc=0 footprint_kib=615252
+--- ps rss:
+616280
+--- /usr/bin/footprint:
+perl [36712]: 64-bit    Footprint: 601 MB (4096 bytes per page)
+    phys_footprint: 601 MB
+    phys_footprint_peak: 601 MB

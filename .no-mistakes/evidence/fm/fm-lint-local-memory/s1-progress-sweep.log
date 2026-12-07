@@ -1,0 +1,24 @@
+$ FM_LINT_JOBS=1 bin/fm-lint.sh --telemetry /Users/hcho/.no-mistakes/evidence/01M9823QTNGE460JCF9FQ1SP5R/s1-progress-sweep.tsv tests/fm-progress-sweep.test.sh
+Mon Dec  7 03:00:15 PST 2026
+fm-lint.sh: ShellCheck 0.11.0 (pinned 0.11.0)
+fm-lint.sh: full ShellCheck extended analysis enabled
+        1.94 real         1.48 user         0.35 sys
+           233037824  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              141238  page reclaims
+                 158  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                  43  signals received
+                 180  voluntary context switches
+                 658  involuntary context switches
+           157471136  instructions retired
+           152632861  cycles elapsed
+             1339392  peak memory footprint
+exit=0
+Mon Dec  7 03:00:17 PST 2026

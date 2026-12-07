@@ -1,0 +1,13 @@
+$ FM_LINT_JOBS=1 FM_LINT_ROOT_RESIDENT_KIB=1048576 bin/fm-lint.sh --telemetry /Users/hcho/.no-mistakes/evidence/01M9823QTNGE460JCF9FQ1SP5R/s2-spawn-1gib.tsv bin/fm-spawn.sh
+Mon Dec  7 03:00:30 PST 2026
+fm-lint.sh: ShellCheck 0.11.0 (pinned 0.11.0)
+fm-lint.sh: full ShellCheck extended analysis enabled
+fm-lint: end bin/fm-spawn.sh reason=memory rc=96 duration_ms=19317 rss_kib=1603676
+fm-lint: bin/fm-spawn.sh hit the memory ceiling with --external-sources (reason=memory rc=96); retried without it; fallback reason=memory rc=96
+fm-lint.sh: per-root memory 1597848 KiB exceeded the 1048576 KiB limit
+time: command terminated abnormally
+real 20.34
+user 19.16
+sys 1.94
+exit=96
+Mon Dec  7 03:00:50 PST 2026

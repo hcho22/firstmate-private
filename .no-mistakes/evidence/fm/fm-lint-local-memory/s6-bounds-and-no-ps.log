@@ -1,0 +1,23 @@
+$ FM_LINT_REQUIRE_BOUNDS=1 FM_LINT_JOBS=1 bin/fm-lint.sh --telemetry s6.tsv tests/fm-progress-sweep.test.sh
+fm-lint.sh: ShellCheck 0.11.0 (pinned 0.11.0)
+fm-lint.sh: full ShellCheck extended analysis enabled
+exit=0
+meta	bounds_enforced	1
+meta	root_memory_limit_kib	8388608
+meta	root_memory_mechanism	resident
+meta	timing_mechanism	perl
+end	1	tests/fm-progress-sweep.test.sh	0	full	1796641347280	1796641348930	1650	0	ok	223412	1
+
+# ps that cannot report memory (PATH shim), local run:
+$ PATH=<shim>:$PATH FM_LINT_JOBS=1 bin/fm-lint.sh tests/fm-progress-sweep.test.sh
+fm-lint.sh: ShellCheck 0.11.0 (pinned 0.11.0)
+fm-lint.sh: full ShellCheck extended analysis enabled
+fm-lint.sh: warning: per-root memory limit FM_LINT_ROOT_MEMORY_KIB=12582912 KiB is not enforceable on this host (ulimit -v), and ps cannot report resident memory for FM_LINT_ROOT_RESIDENT_KIB; linting without a memory ceiling.
+exit=0
+
+# same, with FM_LINT_REQUIRE_BOUNDS=1:
+fm-lint.sh: ShellCheck 0.11.0 (pinned 0.11.0)
+fm-lint.sh: full ShellCheck extended analysis enabled
+fm-lint.sh: bounds required but per-root memory limit FM_LINT_ROOT_MEMORY_KIB=12582912 KiB is not enforceable on this host (ulimit -v), and ps cannot report resident memory for FM_LINT_ROOT_RESIDENT_KIB.
+fm-lint.sh: refusing to lint uncapped under FM_LINT_REQUIRE_BOUNDS=1.
+exit=2
