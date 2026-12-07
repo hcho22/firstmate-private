@@ -187,6 +187,16 @@ cleanup() {
   [ "$OWNED" -eq 0 ] || fm_lock_release "$CLAIM"
 }
 
+# The park's one-second pause between checks, as a waited child so a stop
+# never waits it out, and the only window where HUP and TERM run the
+# interrupted record (see the traps below).
+park_wait() {
+  trap 'record interrupted; exit 0' HUP TERM
+  sleep 1 &
+  wait "$!"
+  trap - HUP TERM
+}
+
 case "$MODE" in
   --capable) capable; exit $? ;;
   --session-start|--guard|stop) ;;
@@ -282,8 +292,17 @@ if ! fm_lock_try_acquire "$CLAIM"; then
   fm_lock_try_acquire "$CLAIM" || exit 0
 fi
 OWNED=1
+# HUP and TERM keep bash's native fatal-signal handling except inside
+# park_wait. A trap body is not reliable elsewhere: bash 5.2 can drop one that
+# is pending when it parses a command substitution (watcher_stop_signals in
+# bin/fm-watch.sh owns why), which left a TERMed park running, while a waited
+# child returns to its trap before anything is parsed. A stop in park_wait
+# records `interrupted` and exits 0; anywhere else it ends the park at once
+# through the EXIT cleanup, leaving the record at the stage it reached, which
+# the next park recovers as it recovers an interrupted one. INT keeps its trap
+# because bash ignores a direct SIGINT while a child runs.
 trap cleanup EXIT
-trap 'record interrupted; exit 0' HUP INT TERM
+trap 'record interrupted; exit 0' INT
 ANCHOR=$(cat "$STATE/.lock")
 IDENTITY=$(fm_pid_identity "$$") || exit 1
 previous=$(jq -r '.outcome // empty' "$RECORD" 2>/dev/null || true)
@@ -323,7 +342,7 @@ while [ "$attempt" -lt 2 ]; do
       exit 0
     fi
     fm_supervision_needed "$STATE" || settle_idle
-    sleep 1
+    park_wait
   done
   wait "$CHILD"; rc=$?
   CHILD=

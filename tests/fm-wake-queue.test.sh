@@ -103,6 +103,70 @@ SH
 }
 
 
+# A grant TERMed while it waits for the queue lock must stop there, not carry
+# on to change the grant once the lock frees. A TERM trap body cannot promise
+# that: bash runs it only after the child the grant waits on returns, and bash
+# 5.2 can drop it outright, after which the grant reported success for a change
+# it never made (the stop-signal comment in bin/fm-wake-grant.sh). The grant's
+# lock-poll sleep here blocks past the exit wait, so only a TERM honored
+# mid-child stops it inside that sleep, and the sleep still running once the
+# grant is gone proves the grant did not wait for it.
+test_term_stops_a_grant_blocked_in_a_child() {
+  local dir state fakebin pid blocked holder deadline rc
+  [ "$FM_TEST_STUB_MAX_BLOCK_SECONDS" -gt 60 ] \
+    || fail "fixture: the blocked sleep must outlast the 60-second exit wait, got ${FM_TEST_STUB_MAX_BLOCK_SECONDS}s"
+  dir=$(make_case grant-term-blocked-child)
+  state="$dir/state"
+  fakebin="$dir/fakebin"
+  cat > "$fakebin/sleep" <<'SH'
+#!/bin/bash
+pid=''
+if [ "${1:-}" = 0.1 ] && [ -f "$FM_TEST_BLOCK_GRANT" ] && [ ! -e "$FM_TEST_GRANT_BLOCKED" ]; then
+  IFS= read -r pid < "$FM_TEST_BLOCK_GRANT" || true
+  if [ "$PPID" = "$pid" ]; then
+    printf '%s\n' "$$" > "$FM_TEST_GRANT_BLOCKED"
+    exec /bin/sleep "$FM_TEST_STUB_MAX_BLOCK_SECONDS"
+  fi
+fi
+exec /bin/sleep "$@"
+SH
+  chmod +x "$fakebin/sleep"
+  # A live foreign holder keeps the grant polling the queue lock.
+  /bin/sleep "$FM_TEST_STUB_MAX_BLOCK_SECONDS" &
+  holder=$!
+  mkdir "$state/.wake-queue.lock"
+  printf '%s\n' "$holder" > "$state/.wake-queue.lock/pid"
+  PATH="$fakebin:$PATH" FM_STATE_OVERRIDE="$state" FM_TEST_BLOCK_GRANT="$dir/block-grant" \
+    FM_TEST_GRANT_BLOCKED="$dir/grant-blocked" bash "$GRANT" activate "$$" term-blocked \
+    > "$dir/grant.out" 2>&1 &
+  pid=$!
+  printf '%s\n' "$pid" > "$dir/block-grant"
+  deadline=$((SECONDS + 60))
+  while [ "$SECONDS" -lt "$deadline" ] && [ ! -s "$dir/grant-blocked" ]; do
+    sleep 0.1
+  done
+  if [ ! -s "$dir/grant-blocked" ]; then
+    kill -TERM "$holder" 2>/dev/null || true
+    wait_for_exit "$pid" 0 || true
+    fail "term blocked grant: the grant never waited on its blocked lock-poll sleep: $(cat "$dir/grant.out")"
+  fi
+  blocked=$(cat "$dir/grant-blocked")
+  kill -TERM "$pid"
+  wait_for_exit "$pid" 600
+  rc=$?
+  is_live_non_zombie "$blocked" || fail "term blocked grant: the grant stopped only after its blocked child returned"
+  kill -TERM "$blocked" "$holder" 2>/dev/null || true
+  wait "$holder" 2>/dev/null || true
+  expect_code 143 "$rc" "a TERMed grant must exit 143"
+  assert_absent "$state/.branch-eligible-owner" "term blocked grant: a stopped grant still activated"
+  set -- "$state"/.branch-eligible-owner.tmp.*
+  [ ! -e "$1" ] || fail "term blocked grant: the stopped grant left its temporary owner record"
+  [ "$(cat "$state/.wake-queue.lock/pid")" = "$holder" ] \
+    || fail "term blocked grant: the stopped grant disturbed the foreign lock holder"
+  pass "branch grant: a TERM stops a grant without waiting on the child it is running, and its cleanup still runs"
+}
+
+
 test_concurrent_append_and_drain() {
   local dir state out1 out2 pids i pid count unique malformed sequence generation
   dir=$(make_case concurrent)
@@ -3856,6 +3920,7 @@ SH
 }
 
 test_branch_grant_requires_lock_acquisition
+test_term_stops_a_grant_blocked_in_a_child
 test_self_held_lock_reclaims_instead_of_deadlocking
 test_lock_wait_returns_when_its_directory_is_removed
 test_subshell_lock_ownership_without_bashpid

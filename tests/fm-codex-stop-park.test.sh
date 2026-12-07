@@ -288,6 +288,67 @@ test_single_flight_claim_admits_one_park() {
   pass "the single-flight claim admits one park, which delivers its wake through the native queue"
 }
 
+# A stopper sends one TERM and waits for the park to go, so TERM must end it
+# whatever it is doing. A TERM trap body cannot promise that: bash runs it only
+# after the child the park waits on returns, and bash 5.2 can drop it outright
+# (the stop dispositions in bin/fm-codex-stop-park.sh). The park's one-second
+# pause here blocks past the exit wait, so only a TERM honored mid-child stops
+# the park inside it, and that sleep still running once the park is gone proves
+# the park did not wait for it. A stop in that pause still records the park
+# interrupted, stops its arm, and releases its claim.
+test_term_stops_a_park_blocked_in_a_child() {
+  local home out fakebin blocked
+  [ "$FM_TEST_STUB_MAX_BLOCK_SECONDS" -gt 60 ] \
+    || fail "fixture: the blocked sleep must outlast the 60-second exit wait, got ${FM_TEST_STUB_MAX_BLOCK_SECONDS}s"
+  home=$(make_home term-blocked-child opted-in)
+  printf 'park\n' > "$home/arm-mode"
+  : > "$home/arm-hold"
+  fakebin="$home/fakebin"
+  mkdir -p "$fakebin"
+  cat > "$fakebin/sleep" <<'SH'
+#!/bin/bash
+pid=''
+if [ "${1:-}" = 1 ] && [ -f "$FM_HOME/block-park" ] && [ ! -e "$FM_HOME/park-blocked" ]; then
+  IFS= read -r pid < "$FM_HOME/block-park" || true
+  if [ "$PPID" = "$pid" ]; then
+    printf '%s\n' "$$" > "$FM_HOME/park-blocked"
+    exec /bin/sleep "$FM_TEST_STUB_MAX_BLOCK_SECONDS"
+  fi
+fi
+exec /bin/sleep "$@"
+SH
+  chmod +x "$fakebin/sleep"
+  out=$(under_codex "$home" "$REGISTER"'
+    printf "%s" "$PAYLOAD" | "$PARK" > "$FM_HOME/park.out" 2>&1 &
+    park=$!
+    printf "%s\n" "$park" > "$FM_HOME/block-park"
+    deadline=$((SECONDS + 60))
+    until [ -s "$FM_HOME/park-blocked" ]; do
+      [ "$SECONDS" -lt "$deadline" ] || { echo "park never paused"; break; }
+      sleep 0.05
+    done
+    kill -TERM "$park"
+    deadline=$((SECONDS + 60))
+    while kill -0 "$park" 2>/dev/null && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.05; done
+    if kill -0 "$park" 2>/dev/null; then
+      echo "stop=still-running"; kill -KILL "$park"; wait "$park"
+    else
+      wait "$park"; echo "stop=$?"
+    fi
+  ' PATH="$fakebin:$PATH" 2>&1)
+  blocked=$(cat "$home/park-blocked" 2>/dev/null)
+  assert_not_contains "$out" "park never paused" "fixture: the park never waited on its blocked pause: $out"
+  kill -0 "$blocked" 2>/dev/null || fail "the park stopped only after its blocked pause returned: $out"
+  kill -TERM "$blocked" 2>/dev/null || true
+  rm -f "$home/arm-hold"
+  assert_contains "$out" "stop=0" "a park stopped in its pause must record the stop and exit 0: $out"
+  assert_equals interrupted "$(outcome "$home")" "a park stopped in its pause must record itself interrupted"
+  kill -0 "$(sed -n 's/^pid=\([0-9]*\).*/\1/p' "$home/arm-ran")" 2>/dev/null \
+    && fail "a stopped park must stop its arm"
+  assert_absent "$home/state/.codex-park.lock" "a stopped park must release its claim"
+  pass "a TERM stops a park without waiting on the child it is running, and records it interrupted"
+}
+
 # A park that has delivered a wake still holds the claim until its EXIT
 # cleanup. The holder here is that park's state: a live claim and a delivered
 # record naming it, released a second after the woken turn's Stop starts.
@@ -857,6 +918,7 @@ test_session_start_waits_boundedly_for_a_held_claim() {
 test_unconfigured_home_keeps_the_foreground_checkpoint
 test_version_gate_selects_supported_numeric_releases
 test_single_flight_claim_admits_one_park
+test_term_stops_a_park_blocked_in_a_child
 test_stop_rearms_after_a_delivering_park_releases_its_claim delivered 1
 test_stop_rearms_after_a_delivering_park_releases_its_claim delivering 4
 test_failed_queue_delivery_latches_fallback

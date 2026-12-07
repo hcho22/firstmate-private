@@ -1925,11 +1925,73 @@ test_attached_arm_signal_is_recorded_in_cycle_ledger() {
   wait_for_exit "$armpid" 80
   status=$?
   [ "$status" -eq 143 ] || fail "attached arm did not exit with TERM status (got $status)"
-  grep -q "arm_pid=$armpid.*watcher_pid=$wpid.*origin=attached.*exit_code=143.*signal=TERM.*reason=arm-interrupted" "$state/.watch-cycle-exits.log" \
+  # TERM keeps bash's native handling, whose EXIT cleanup cannot name the
+  # signal (bin/fm-watch-arm.sh stop dispositions); the owner reads it as 143.
+  grep -q "arm_pid=$armpid.*watcher_pid=$wpid.*origin=attached.*exit_code=unknown.*signal=unknown.*reason=arm-interrupted" "$state/.watch-cycle-exits.log" \
     || fail "attached arm signal was not recorded in the lifecycle ledger"
   is_live_non_zombie "$wpid" || fail "signaling an attached arm terminated the peer watcher"
   stop_seed_watcher "$wpid" "$out"
   pass "attached arm signals record a classified lifecycle entry"
+}
+
+# A stopper sends one TERM and waits for the arm to go, so TERM must end it
+# whatever it is doing. A TERM trap body cannot promise that: bash runs it only
+# after the child the arm waits on returns, and bash 5.2 can drop it outright
+# (the stop dispositions in bin/fm-watch-arm.sh). The arm's follow sleep here
+# blocks past the exit wait, so only a TERM honored mid-child stops the arm
+# inside it, and that sleep still running once the arm is gone proves the arm
+# did not wait for it; the stopped watcher child, released lock, and recorded
+# cycle prove the arm's stop cleanup still ran.
+test_term_stops_an_arm_blocked_in_a_child() {
+  local dir state fakebin armout armpid wpid blocked status deadline
+  [ "$FM_TEST_STUB_MAX_BLOCK_SECONDS" -gt 60 ] \
+    || fail "fixture: the blocked sleep must outlast the 60-second exit wait, got ${FM_TEST_STUB_MAX_BLOCK_SECONDS}s"
+  dir=$(make_case arm-term-blocked-child)
+  state="$dir/state"
+  fakebin="$dir/fakebin"
+  armout="$dir/arm.out"
+  cat > "$fakebin/sleep" <<'SH'
+#!/bin/bash
+pid=''
+if [ "${1:-}" = 0.3 ] && [ -f "$FM_TEST_BLOCK_ARM" ] && [ ! -e "$FM_TEST_ARM_BLOCKED" ]; then
+  IFS= read -r pid < "$FM_TEST_BLOCK_ARM" || true
+  if [ "$PPID" = "$pid" ]; then
+    printf '%s\n' "$$" > "$FM_TEST_ARM_BLOCKED"
+    exec /bin/sleep "$FM_TEST_STUB_MAX_BLOCK_SECONDS"
+  fi
+fi
+exec /bin/sleep "$@"
+SH
+  chmod +x "$fakebin/sleep"
+  PATH="$fakebin:$PATH" FM_STATE_OVERRIDE="$state" FM_TEST_BLOCK_ARM="$dir/block-arm" \
+    FM_TEST_ARM_BLOCKED="$dir/arm-blocked" FM_ARM_ATTACH_POLL=0.3 FM_POLL=5 FM_SIGNAL_GRACE=1 \
+    FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 "$WATCH_ARM" > "$armout" 2>&1 &
+  armpid=$!
+  deadline=$((SECONDS + 60))
+  while [ "$SECONDS" -lt "$deadline" ] && ! grep -q '^watcher: started pid=' "$armout" 2>/dev/null; do
+    sleep 0.1
+  done
+  wpid=$(sed -n 's/^watcher: started pid=\([0-9]*\).*/\1/p' "$armout" | head -n 1)
+  [ -n "$wpid" ] || { wait_for_exit "$armpid" 0 || true; fail "term blocked arm: the arm never started its watcher: $(cat "$armout")"; }
+  printf '%s\n' "$armpid" > "$dir/block-arm"
+  deadline=$((SECONDS + 60))
+  while [ "$SECONDS" -lt "$deadline" ] && [ ! -s "$dir/arm-blocked" ]; do
+    sleep 0.1
+  done
+  [ -s "$dir/arm-blocked" ] || { wait_for_exit "$armpid" 0 || true; fail "term blocked arm: the arm never waited on its blocked sleep"; }
+  blocked=$(cat "$dir/arm-blocked")
+  kill -TERM "$armpid"
+  status=0
+  wait_for_exit "$armpid" 600 || status=$?
+  is_live_non_zombie "$blocked" || fail "term blocked arm: the arm stopped only after its blocked child returned"
+  kill -TERM "$blocked" 2>/dev/null || true
+  [ "$status" -eq 143 ] || fail "a TERMed arm must exit 143, got $status"
+  ! is_live_non_zombie "$wpid" || fail "term blocked arm: the stopped arm left its watcher running"
+  grep -q "arm_pid=$armpid.*watcher_pid=$wpid.*origin=started.*reason=arm-interrupted.*lock_after=pid:none" "$state/.watch-cycle-exits.log" \
+    || fail "term blocked arm: the stop did not record its released cycle: $(cat "$state/.watch-cycle-exits.log" 2>/dev/null)"
+  set -- "$state"/.watch-arm-output.*
+  [ ! -e "$1" ] || fail "term blocked arm: the stopped arm left its child's output behind"
+  pass "arm: a TERM stops an arm without waiting on the child it is running, and its watcher still stops through cleanup"
 }
 
 test_arm_term_during_steal_waits_for_watcher_cleanup_trap() {
@@ -2940,6 +3002,7 @@ test_watcher_exits_on_state_teardown_during_startup
 test_arm_self_eviction_is_loud_without_successor
 test_arm_attaches_and_waits_for_live_fresh_watcher
 test_attached_arm_signal_is_recorded_in_cycle_ledger
+test_term_stops_an_arm_blocked_in_a_child
 test_arm_starts_and_self_heals
 test_arm_hup_cleans_child_and_temp_output
 test_arm_term_during_steal_waits_for_watcher_cleanup_trap

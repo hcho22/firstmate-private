@@ -2235,6 +2235,15 @@ SH
       crash)
         printf 'kill -KILL "$$"\n'
         ;;
+      blocking)
+        cat <<'SH'
+deadline=$((SECONDS + 120))
+while [ ! -e "$FM_HOME/state/host-release" ]; do
+  [ -d "$FM_HOME/state" ] && [ "$SECONDS" -lt "$deadline" ] || exit 1
+  sleep 0.02
+done
+SH
+        ;;
     esac
     printf 'exit 0\n'
   } > "$dir/bin/fm-supervision-host.sh"
@@ -2530,6 +2539,49 @@ test_arguments_never_arm() {
   pass "auto-arm: --help, -h, and an unknown argument arm nothing; the Stop path still arms"
 }
 
+# Claude's hook timeout TERMs the hook while it waits on a parked host, and
+# the interruption contract (docs/turnend-guard.md) must answer that TERM at
+# once. A TERM trap body cannot promise that: bash runs it only after the
+# foreground child returns, which for a parked host is the end of the park, and
+# bash 5.2 can drop it outright (the stop dispositions in
+# bin/fm-claude-stop-autoarm.sh). The host here parks past the exit wait, so
+# only a TERM honored while the hook waits on it ends the hook in time; the
+# durable failure, exit 2, and stopped host prove the contract still ran.
+test_term_stops_a_hook_waiting_on_its_host() {
+  local dir out hook_pid host_pid deadline
+  dir=$(make_primary_dir "$TMP_ROOT/host-term-blocked")
+  rm -f "$dir/config/supervision-host-off"
+  : > "$dir/state/task.meta"
+  write_arm_fixture "$dir" actionable
+  write_host_fixture "$dir" blocking
+  out="$dir/state/autoarm.out"
+  run_autoarm_bg "$dir" "$out"
+  hook_pid=
+  host_pid=
+  deadline=$((SECONDS + 60))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    hook_pid=$(epoch_field "$dir" owner_pid)
+    host_pid=$(head -n 1 "$dir/state/host-ran" 2>/dev/null || true)
+    [ -n "$hook_pid" ] && [ -n "$host_pid" ] && break
+    sleep 0.02
+  done
+  [ -n "$hook_pid" ] && [ -n "$host_pid" ] || fail "auto-arm never parked on its host before TERM"
+  kill -TERM "$hook_pid" 2>/dev/null || fail "could not TERM the auto-arm owner"
+  if ! fm_test_await_child_exit "$RUN_AUTOARM_BG_PID" 60; then
+    : > "$dir/state/host-release"
+    fm_test_await_child_exit "$RUN_AUTOARM_BG_PID" 60 || true
+    fail "a TERMed hook did not end within 60s while it waited on its host"
+  fi
+  expect_code 2 "$FM_TEST_CHILD_RC" "TERM while parked on the host must preserve Claude's rewake-triggering hook exit"
+  assert_present "$dir/state/.claude-autoarm-failure-notified" "TERM while parked on the host left no durable failure marker"
+  [ "$(epoch_outcome "$dir")" = failed ] \
+    || fail "TERM while parked on the host left a nonterminal ledger outcome: $(sed -n '1p' "$dir/state/.claude-autoarm-epoch")"
+  assert_contains "$(cat "$out")" "firstmate watcher auto-arm INTERRUPTED by TERM" \
+    "TERM while parked on the host omitted the rewake failure banner"
+  ! kill -0 "$host_pid" 2>/dev/null || { : > "$dir/state/host-release"; fail "the TERMed hook left its host parked"; }
+  pass "auto-arm: TERM while parked on the host stops it and commits a durable failure that rewakes"
+}
+
 test_fm_lock_status_still_works_with_shared_lib() {
   local out
   out=$(FM_HOME="$TMP_ROOT/lock-status-home" bash "$ROOT/bin/fm-lock.sh" status 2>&1)
@@ -2607,6 +2659,7 @@ test_host_benign_rewake_refusal_opens_no_failure_episode
 test_host_lost_handback_notifies_once_per_episode
 test_host_lost_announced_handback_notifies_once_per_episode
 test_host_crash_is_retried_then_reported
+test_term_stops_a_hook_waiting_on_its_host
 test_arguments_never_arm
 test_fm_lock_status_still_works_with_shared_lib
 test_stands_down_only_on_pi_code_transcript_path
