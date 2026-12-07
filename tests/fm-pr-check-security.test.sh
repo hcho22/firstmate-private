@@ -141,6 +141,16 @@ SH
 #!/usr/bin/env bash
 printf 'host=%s\n' "${GH_HOST:-}" >> "$FM_TEST_GH_LOG"
 printf '%s\n' "$*" >> "$FM_TEST_GH_LOG"
+# FM_TEST_GH_HOLD names a release file: a merge poll's answer is held back until
+# the case creates it. The hang guard only keeps a forgotten hold from lasting
+# forever; it lets the answer through, so a poll that was never cut off still shows it.
+hold_answer() {
+  [ -n "${FM_TEST_GH_HOLD:-}" ] || return 0
+  local hold_deadline=$((SECONDS + ${FM_TEST_HANG_GUARD_SECS:-120}))
+  while [ ! -e "$FM_TEST_GH_HOLD" ] && [ "$SECONDS" -lt "$hold_deadline" ]; do
+    sleep 0.02
+  done
+}
 case "${1:-} ${2:-}" in
   "api graphql")
     case " $* " in
@@ -166,7 +176,7 @@ case "${1:-} ${2:-}" in
             # case controls and the filter's verdict is what the poll sees.
             [ "${FM_TEST_GH_FAIL:-0}" = 0 ] || exit 1
             [ -z "${FM_TEST_GH_STATE_STARTED:-}" ] || : > "$FM_TEST_GH_STATE_STARTED"
-            [ "${FM_TEST_GH_SLEEP:-0}" = 0 ] || sleep "$FM_TEST_GH_SLEEP"
+            hold_answer
             [ -n "${FM_TEST_JQ:-}" ] || exit 1
             rollup=${FM_TEST_GH_ROLLUP:-'[{"__typename":"CheckRun","name":"ci","status":"COMPLETED","conclusion":"SUCCESS"}]'}
             printf '%s' "{\"state\":\"${FM_TEST_GH_POLL_STATE:-${FM_TEST_GH_STATE:-OPEN}}\",\"headRefOid\":\"${FM_TEST_GH_HEAD:-0123456789abcdef0123456789abcdef01234567}\",\"statusCheckRollup\":$rollup}" \
@@ -222,16 +232,7 @@ case " $* " in
   *" state "*)
     [ "${FM_TEST_GH_FAIL:-0}" = 0 ] || exit 1
     [ -z "${FM_TEST_GH_STATE_STARTED:-}" ] || : > "$FM_TEST_GH_STATE_STARTED"
-    # FM_TEST_GH_HOLD names a release file: the answer is held back until the case
-    # creates it. The hang guard only keeps a forgotten hold from lasting forever; it
-    # lets the answer through, so a poll that was never cut off still shows it.
-    if [ -n "${FM_TEST_GH_HOLD:-}" ]; then
-      hold_deadline=$((SECONDS + ${FM_TEST_HANG_GUARD_SECS:-120}))
-      while [ ! -e "$FM_TEST_GH_HOLD" ] && [ "$SECONDS" -lt "$hold_deadline" ]; do
-        sleep 0.02
-      done
-    fi
-    [ "${FM_TEST_GH_SLEEP:-0}" = 0 ] || sleep "$FM_TEST_GH_SLEEP"
+    hold_answer
     printf '%s\n' "${FM_TEST_GH_STATE:-OPEN}"
     ;;
 esac
@@ -5251,7 +5252,7 @@ SH
 }
 
 test_teardown_cannot_race_authority_consumption() {
-  local dir state url watcher_pid rc
+  local dir state url watcher_pid rc authority_kept
   url=https://github.com/o/r/pull/1
   dir=$(make_case merge-authority-teardown-race)
   state="$dir/home/state"
@@ -5268,8 +5269,10 @@ test_teardown_cannot_race_authority_consumption() {
     || fail "teardown race: could not arm the merge poll"
   queue_merge "$dir" "$url"
   archive_away_record "$dir"
+  # The merged answer is held until teardown has returned, so teardown always
+  # meets the poll mid-transaction however slowly either side starts.
   FM_TEST_GH_STATE_STARTED="$dir/poll-started" FM_TEST_GH_STATE=MERGED \
-    FM_TEST_GH_SLEEP=0.5 FM_TEST_CHECK_TIMEOUT=3 \
+    FM_TEST_GH_HOLD="$dir/poll-release" FM_TEST_CHECK_TIMEOUT=30 \
     run_watcher_bounded "$dir/home" "$dir/fakebin" \
       > "$dir/watch.out" 2> "$dir/watch.err" &
   watcher_pid=$!
@@ -5289,8 +5292,10 @@ test_teardown_cannot_race_authority_consumption() {
     "$TEARDOWN" task-a --force > "$dir/teardown.out" 2> "$dir/teardown.err"
   rc=$?
   set -e
+  [ -f "$state/task-a.merge-authority" ] && authority_kept=1 || authority_kept=0
+  : > "$dir/poll-release"
   [ "$rc" -ne 0 ] || fail "teardown race: cleanup crossed the active poll transaction"
-  [ -f "$state/task-a.merge-authority" ] \
+  [ "$authority_kept" -eq 1 ] \
     || fail "teardown race: refused cleanup removed persisted authority"
   rc=0
   wait "$watcher_pid" || rc=$?
