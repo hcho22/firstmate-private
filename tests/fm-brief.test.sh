@@ -1934,6 +1934,91 @@ test_crewmate_scaffolds_forbid_pool_administration() {
   pass "fm-brief.sh: every crewmate scaffold forbids administering the shared worktree pool"
 }
 
+# A project that keeps FEATURE_MAP.md at its root gets a "# Feature map" pointer
+# in ship and scout briefs, so every worker resolves the captain's description of
+# the interface to the same named feature and a feature-changing ship keeps the
+# map current. The project directory is --project when passed, otherwise
+# projects/<repo-name>; a project with no map, and every charter, gets nothing.
+test_feature_map_pointer_follows_the_project_map() {
+  local home brief plain ship_section scout_section before mode
+  home="$TMP_ROOT/feature-map-home"
+  mkdir -p "$home/data" "$home/projects/mapped" "$home/projects/unmapped" \
+    "$TMP_ROOT/feature-map-explicit" "$TMP_ROOT/feature-map-override/mapped-elsewhere"
+  printf '%s\n' '# Feature map' > "$home/projects/mapped/FEATURE_MAP.md"
+  printf '%s\n' '# Feature map' > "$TMP_ROOT/feature-map-explicit/FEATURE_MAP.md"
+  printf '%s\n' '# Feature map' > "$TMP_ROOT/feature-map-override/mapped-elsewhere/FEATURE_MAP.md"
+
+  for mode in no-mistakes direct-PR local-only; do
+    FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "fmap-ship-$mode" mapped --mode "$mode" >/dev/null \
+      || fail "ship scaffold for a mapped project failed (mode $mode)"
+    brief=$(task_data_path "$home" "fmap-ship-$mode" brief.md)
+    assert_grep '# Feature map' "$brief" "$mode ship brief for a mapped project lost the feature-map section"
+    # shellcheck disable=SC2016 # Literal backticks must remain unexpanded.
+    assert_grep 'This project keeps a feature map in `FEATURE_MAP.md` at its repository root' "$brief" \
+      "$mode ship brief did not name the map file"
+    assert_grep '"the thing in the top-left" means the same feature' "$brief" \
+      "$mode ship brief did not say why workers use the map's names"
+    assert_grep 'adds, renames, moves, or removes a user-facing screen or feature updates the map in that same change' "$brief" \
+      "$mode ship brief did not require the map update in the same change"
+    assert_grep "$ROOT/.agents/skills/feature-map/SKILL.md" "$brief" \
+      "$mode ship brief did not point at the feature-map owner by absolute path"
+    before=$(grep -x -B2 '# Project memory' "$brief" | head -n 1)
+    assert_contains "$before" "it owns the map's format and upkeep" \
+      "$mode ship brief did not place the feature-map section just before Project memory"
+  done
+
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" fmap-scout mapped --scout >/dev/null \
+    || fail "scout scaffold for a mapped project failed"
+  brief=$(task_data_path "$home" fmap-scout brief.md)
+  before=$(grep -x -B2 '# Definition of done' "$brief" | head -n 1)
+  assert_contains "$before" "it owns the map's format and upkeep" \
+    "scout brief did not place the feature-map section just before its Definition of done"
+
+  # One shared string, so a promoted scout already carries the ship's upkeep rule.
+  ship_section=$(awk '/^# Feature map$/,/^$/' "$(task_data_path "$home" fmap-ship-no-mistakes brief.md)")
+  scout_section=$(awk '/^# Feature map$/,/^$/' "$brief")
+  [ -n "$ship_section" ] || fail "ship brief emitted no feature-map section to compare"
+  [ "$ship_section" = "$scout_section" ] || fail "ship and scout feature-map sections have drifted apart"
+
+  # An explicit --project wins over the projects/<repo-name> fallback both ways.
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" fmap-explicit unregistered-name --mode local-only \
+    --project "$TMP_ROOT/feature-map-explicit" >/dev/null || fail "ship scaffold with an explicit mapped --project failed"
+  assert_grep '# Feature map' "$(task_data_path "$home" fmap-explicit brief.md)" \
+    "an explicit --project with a map did not add the feature-map section"
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" fmap-explicit-unmapped mapped --mode local-only \
+    --project "$home/projects/unmapped" >/dev/null || fail "ship scaffold with an explicit unmapped --project failed"
+  assert_no_grep '# Feature map' "$(task_data_path "$home" fmap-explicit-unmapped brief.md)" \
+    "the projects/<repo-name> fallback overrode an explicit --project that has no map"
+
+  # FM_PROJECTS_OVERRIDE selects the projects directory the fallback reads.
+  FM_HOME="$home" FM_PROJECTS_OVERRIDE="$TMP_ROOT/feature-map-override" \
+    "$ROOT/bin/fm-brief.sh" fmap-override mapped-elsewhere --scout >/dev/null || fail "scout scaffold under FM_PROJECTS_OVERRIDE failed"
+  assert_grep '# Feature map' "$(task_data_path "$home" fmap-override brief.md)" \
+    "FM_PROJECTS_OVERRIDE did not select the projects directory for the feature-map check"
+
+  # No map, no clone, or no repository adds nothing and leaves no stray blank line.
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" fmap-unmapped unmapped --mode no-mistakes >/dev/null \
+    || fail "ship scaffold for an unmapped project failed"
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" fmap-unknown not-cloned --mode no-mistakes >/dev/null \
+    || fail "ship scaffold for a project with no clone failed"
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" fmap-no-repo --scout >/dev/null \
+    || fail "scout scaffold without a repository failed"
+  for plain in fmap-unmapped fmap-unknown fmap-no-repo; do
+    brief=$(task_data_path "$home" "$plain" brief.md)
+    assert_no_grep '# Feature map' "$brief" "$plain brief gained a feature-map section without a map"
+    assert_no_grep 'FEATURE_MAP.md' "$brief" "$plain brief mentioned the map file without a map"
+    [ -z "$(awk 'NR > 1 && prev == "" && $0 == "" { print NR } { prev = $0 }' "$brief")" ] \
+      || fail "$plain brief left a doubled blank line where the absent section would go"
+  done
+
+  FM_SECONDMATE_CHARTER='Supervise the mapped domain.' \
+    FM_HOME="$home" "$ROOT/bin/fm-brief.sh" fmap-mate --secondmate mapped >/dev/null \
+    || fail "secondmate scaffold for a mapped project failed"
+  assert_no_grep '# Feature map' "$(task_data_path "$home" fmap-mate brief.md)" \
+    "a secondmate charter took the crewmate feature-map section"
+  pass "fm-brief.sh: ship and scout briefs point at the project's feature map only when it exists"
+}
+
 test_script_parses
 test_no_heredoc_in_command_substitution
 test_help_includes_entire_header
@@ -1978,6 +2063,7 @@ test_branch_prefix_is_refused_where_it_does_not_apply
 test_branch_prefix_value_is_validated
 test_branch_prefix_command_is_shell_safe
 test_crewmate_scaffolds_forbid_pool_administration
+test_feature_map_pointer_follows_the_project_map
 test_crewmate_scaffolds_open_with_status_then_work
 test_status_first_opening_is_off_by_default
 test_repository_positional_is_scout_optional_and_ship_required

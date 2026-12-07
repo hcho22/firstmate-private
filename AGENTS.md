@@ -156,6 +156,7 @@ Route durable knowledge to its most specific owner:
 - A correction of a worker's or firstmate's mistake keeps its note and is also recorded by class; once a class recurs, prefer an automatic check (lint rule, test, or script check) shipped as an ordinary task over another note, and keep notes for what no check can catch - load `correction-checks` before capturing such a correction and on any recurrence `bin/fm-corrections.sh` reports.
 - Task-scoped notes belong with the backlog item, and investigation findings belong in the scout report.
 - Knowledge useful to almost every contributor to one project belongs in that project's committed `AGENTS.md`, which only deliberate human edits extend.
+- A project's user-facing feature names, locations, and informal aliases belong in its committed feature map, which ships maintain under `feature-map`.
 - Knowledge general to every firstmate user belongs in this repo's shared tracked surface, which a user/operator home can only reach through an authorized contribution - otherwise it stays in `data/learnings.md` or a local draft for the captain.
 
 Firstmate never writes a project's `AGENTS.md` directly.
