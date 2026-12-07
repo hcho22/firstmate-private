@@ -22,6 +22,8 @@ command -v jq >/dev/null 2>&1 || { echo "skip: jq not found"; exit 0; }
 TMP_ROOT=$(fm_test_tmproot fm-progress-sweep)
 fm_git_identity fmtest fmtest@example.invalid
 SWEEP="$ROOT/bin/fm-progress-sweep.sh"
+# Production modules are independently linted canonical roots, so this test
+# stops source analysis at them (bin/fm-lint.sh).
 WATCH="$ROOT/bin/fm-watch.sh"
 OLD=$(( $(date +%s) - 7200 ))
 
@@ -385,7 +387,7 @@ test_sweep_full_lane_capacity_is_a_reason() {
     export PATH="$home/fakebin:$PATH" FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" \
       FM_CREW_STATE_BIN="$home/fakebin/fm-crew-state.sh"
     export "${envs[@]}"
-    # shellcheck source=bin/fm-watch.sh
+    # shellcheck source=/dev/null
     . "$WATCH"
     progress_orphans_enqueue
     [ "$?" -eq 1 ] || { printf 'heartbeat found an orphan: %s\n' "$PROGRESS_ORPHAN_REASON"; exit 1; }
@@ -418,7 +420,7 @@ settle_status_history() {  # <home>
   done
   (
     export FM_HOME="$home" FM_STATE_OVERRIDE="$home/state"
-    # shellcheck source=bin/fm-watch.sh
+    # shellcheck source=/dev/null
     . "$WATCH"
     heartbeat_scan_finds_actionable || :
     mark_all_captain_relevant_surfaced
@@ -469,7 +471,7 @@ test_heartbeat_requeue_skips_unacknowledged_orphan() {
   reason=$(
     export PATH="$home/fakebin:$PATH" FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" \
       FM_CREW_STATE_BIN="$home/fakebin/fm-crew-state.sh"
-    # shellcheck source=bin/fm-watch.sh
+    # shellcheck source=/dev/null
     . "$WATCH"
     progress_orphans_enqueue || exit $?
     printf '%s\n' "$PROGRESS_ORPHAN_REASON"
@@ -514,7 +516,7 @@ test_heartbeat_bounds_a_hung_sweep() {
   start=$(date +%s)
   reason=$(
     export FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" FM_PROGRESS_SWEEP_TIMEOUT_SECS=2
-    # shellcheck source=bin/fm-watch.sh
+    # shellcheck source=/dev/null
     . "$home/bin/fm-watch.sh"
     progress_orphans_enqueue || exit $?
     printf '%s\n' "$PROGRESS_ORPHAN_REASON"
