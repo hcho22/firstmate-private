@@ -2087,6 +2087,67 @@ test_feature_map_pointer_follows_the_project_map() {
   pass "fm-brief.sh: ship and scout briefs point at the project's feature map only when it exists"
 }
 
+# Every ship and scout brief filed under a project names that project's saved
+# check recipe (bin/fm-check-recipe.sh owns the section) just before the
+# feature-map pointer, ahead of Project memory and the Definition of done, and
+# its outside-worktree write rule admits the recipe files that section names.
+# Briefs with no project carry no section.
+test_crewmate_briefs_point_at_the_project_check_recipe() {
+  local home brief recipe order
+  home="$TMP_ROOT/check recipe home"
+  mkdir -p "$home/data"
+  recipe="$home/data/proj/check-recipe.sh"
+
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" recipe-ship-a proj --mode no-mistakes >/dev/null 2>&1 \
+    || fail "ship scaffold for the check recipe case failed"
+  brief=$(task_data_path "$home" recipe-ship-a brief.md)
+  assert_grep "This project has no saved check recipe yet; its path is \`'$recipe'\`" "$brief" \
+    "a ship brief did not name its project's check recipe path"
+  assert_grep "write the version your change needs to \`'$home/data/proj/recipe-ship-a/check-recipe.sh'\` instead" "$brief" \
+    "a ship brief did not name its own task folder for a change-specific recipe"
+  assert_grep "Outside the worktree, write only that task material, the status and steering-inbox records authorized below, and the check recipe files named under Check recipe." "$brief" \
+    "a ship brief's outside-worktree rule does not admit the check recipe files"
+  order=$(awk '/^# (Project memory|Check recipe|Definition of done)$/ { sub(/^# /, ""); printf "%s|", $0 }' "$brief")
+  assert_equals "Check recipe|Project memory|Definition of done|" "$order" \
+    "a ship brief did not place its check recipe section ahead of Project memory and the Definition of done"
+
+  printf '#!/bin/sh\necho launch\n' > "$recipe"
+  mkdir -p "$home/projects/proj"
+  printf '%s\n' '# Feature map' > "$home/projects/proj/FEATURE_MAP.md"
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" recipe-ship-b proj --mode direct-PR >/dev/null 2>&1 \
+    || fail "ship scaffold with a saved check recipe failed"
+  brief=$(task_data_path "$home" recipe-ship-b brief.md)
+  assert_grep "This project has a saved check recipe: \`'$recipe'\`." "$brief" \
+    "a ship brief did not point at the saved check recipe"
+  assert_grep "When you launch or check the app, use it instead of working those steps out again." "$brief" \
+    "a ship brief did not tell the worker to reuse the saved recipe"
+  order=$(awk '/^# (Check recipe|Feature map|Project memory|Definition of done)$/ { sub(/^# /, ""); printf "%s|", $0 }' "$brief")
+  assert_equals "Check recipe|Feature map|Project memory|Definition of done|" "$order" \
+    "a ship brief did not place its check recipe section just before the feature-map pointer, ahead of Project memory and the Definition of done"
+
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" recipe-scout-c proj --scout >/dev/null 2>&1 \
+    || fail "scout scaffold for the check recipe case failed"
+  brief=$(task_data_path "$home" recipe-scout-c brief.md)
+  assert_grep "This project has a saved check recipe: \`'$recipe'\`." "$brief" \
+    "a scout brief did not point at the saved check recipe"
+  assert_grep "write only the report and status file below and the check recipe files named under Check recipe, except for" "$brief" \
+    "a scout brief's outside-worktree rule does not admit the check recipe files"
+  order=$(awk '/^# (Firstmate instruction inbox|Check recipe|Feature map|Definition of done)$/ { sub(/^# /, ""); printf "%s|", $0 }' "$brief")
+  assert_equals "Firstmate instruction inbox|Check recipe|Feature map|Definition of done|" "$order" \
+    "a scout brief did not place its check recipe section just before the feature-map pointer, ahead of its Definition of done"
+
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" recipe-scout-none --scout >/dev/null 2>&1 \
+    || fail "scout scaffold without a repository failed"
+  assert_no_grep "# Check recipe" "$(task_data_path "$home" recipe-scout-none brief.md)" \
+    "a scout brief with no project carried a check recipe section"
+  FM_SECONDMATE_CHARTER='Supervise the proj domain.' \
+    FM_HOME="$home" "$ROOT/bin/fm-brief.sh" recipe-mate --secondmate proj >/dev/null 2>&1 \
+    || fail "secondmate scaffold for the check recipe case failed"
+  assert_no_grep "# Check recipe" "$(task_data_path "$home" recipe-mate brief.md)" \
+    "a secondmate charter carried a crewmate check recipe section"
+  pass "fm-brief.sh: ship and scout briefs point at the project's check recipe and may write only its files"
+}
+
 test_script_parses
 test_no_heredoc_in_command_substitution
 test_help_includes_entire_header
@@ -2137,3 +2198,4 @@ test_crewmate_scaffolds_open_with_status_then_work
 test_status_first_opening_is_off_by_default
 test_repository_positional_is_scout_optional_and_ship_required
 test_missing_task_id_is_refused
+test_crewmate_briefs_point_at_the_project_check_recipe

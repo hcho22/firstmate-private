@@ -106,6 +106,7 @@ data/                personal fleet records; LOCAL, gitignored as a whole
   <Project>/<id>/brief.md   per-task crewmate brief, or per-secondmate charter brief when kind=secondmate; <Project> is the project's projects.md name (an unregistered repo uses its own name), _secondmates for charters, or _unassigned when there is no usable project name (docs/configuration.md "Per-project task data")
   <Project>/<id>/report.md  scout task deliverable, written by the crewmate; survives teardown
   <Project>/<id>/status.log <Project>/<id>/status.<N>.log <Project>/<id>/children/<child>/...  optional teardown archives; see docs/architecture.md "Task status archives"
+  <Project>/check-recipe.sh  the project's saved check recipe: runnable launch-and-check steps that workers use and maintain; bin/fm-check-recipe.sh owns its format and adoption (docs/configuration.md "Per-project check recipe")
   pipeline-spend.jsonl  optional per-task no-mistakes pipeline spend, written only when config/pipeline-spend is present; bin/fm-pipeline-spend.sh owns the schema
   captain-scorebook.jsonl  each question this home put to the captain with firstmate's recommendation and whether his answer matched, plus the kinds he handed to firstmate in this home; bin/fm-scorebook.sh owns the kinds, schema, and grants
   corrections.jsonl  each correction of a worker's or firstmate's mistake this home recorded by class, plus each recurring class's filed check or note-only waiver; bin/fm-corrections.sh owns the schema and threshold, and the correction-checks skill owns the policy

@@ -356,6 +356,10 @@
 # never blocks cleanup. A no-mistakes ship task whose local copy this teardown
 # owns has its rounds to pass recorded the same way, always, by
 # bin/fm-nm-rounds.sh, which owns that ledger.
+# A non-forced ship task that left a proposed check recipe in its task folder
+# has it adopted as its project's saved recipe by bin/fm-check-recipe.sh, which
+# owns that contract, only once its own work is proved to have reached the
+# default branch; best effort, so a failure warns and never blocks cleanup.
 # Opt-in config/status-archive preserves retired status logs in the task's data
 # folder (data/<Project>/<id>/, placed by bin/fm-task-data-lib.sh) as
 # status.log, then status.<N>.log for reused IDs. The presentation
@@ -593,6 +597,12 @@ fi
 ID=$1
 TEARDOWN_LOST_SLOT_EXIT=4
 FORCE=
+# Set once the task's own copy passes the final safety check and its work is
+# proved to have reached the project's default branch.
+TEARDOWN_WORK_REACHED_DEFAULT=0
+# The commit the landed proof judges; work_reached_default names the task
+# branch tip, and every other caller judges the worktree HEAD.
+TEARDOWN_LANDED_REV=
 LEGACY_RECORD_GIVEN=0
 shift
 while [ "$#" -gt 0 ]; do
@@ -1758,7 +1768,7 @@ patch_id_for_commit() {
 
 unpushed_patches_are_in_pr_head() {
   local pr_head=$1 current base pr_patch_ids commit patch_id unpushed
-  current=$(git -C "$WT" rev-parse --verify HEAD 2>/dev/null) || return 1
+  current=$(git -C "$WT" rev-parse --verify "${TEARDOWN_LANDED_REV:-HEAD}" 2>/dev/null) || return 1
   base=$(git -C "$WT" merge-base "$current" "$pr_head" 2>/dev/null) || return 1
   pr_patch_ids=$(
     git -C "$WT" log --format=%H "$base..$pr_head" -- 2>/dev/null \
@@ -1769,7 +1779,7 @@ unpushed_patches_are_in_pr_head() {
       | sort -u
   ) || return 1
   [ -n "$pr_patch_ids" ] || return 1
-  unpushed=$(git -C "$WT" log --format=%H HEAD --not --exclude='no-mistakes/*' --remotes -- 2>/dev/null) || return 1
+  unpushed=$(git -C "$WT" log --format=%H "${TEARDOWN_LANDED_REV:-HEAD}" --not --exclude='no-mistakes/*' --remotes -- 2>/dev/null) || return 1
   [ -n "$unpushed" ] || return 1
   while IFS= read -r commit; do
     [ -n "$commit" ] || continue
@@ -1833,7 +1843,7 @@ pr_is_merged() {
   fi
   [ -n "$head" ] || return 1
   ensure_commit_object "$target" "$head" || return 1
-  current=$(git -C "$WT" rev-parse --verify HEAD 2>/dev/null) || return 1
+  current=$(git -C "$WT" rev-parse --verify "${TEARDOWN_LANDED_REV:-HEAD}" 2>/dev/null) || return 1
   if git -C "$WT" merge-base --is-ancestor "$current" "$head" 2>/dev/null; then
     landed=1
   elif unpushed_patches_are_in_pr_head "$head"; then
@@ -1870,7 +1880,7 @@ content_in_default() {
   fi
   default_tree=$(git -C "$WT" rev-parse --quiet --verify "$ref^{tree}" 2>/dev/null) || return 1
   [ -n "$default_tree" ] || return 1
-  merged_tree=$(git -C "$WT" merge-tree --write-tree "$ref" HEAD 2>/dev/null) || {
+  merged_tree=$(git -C "$WT" merge-tree --write-tree "$ref" "${TEARDOWN_LANDED_REV:-HEAD}" 2>/dev/null) || {
     merge_status=$?
     case "$merge_status" in
       1) ;; # Git completed the merge and found conflicts.
@@ -1892,6 +1902,39 @@ work_is_landed() {
   local branch=$1
   pr_is_merged "$branch" && return 0
   content_in_default
+}
+
+# Did the task leave a proposed check recipe in its task folder? Only then is
+# the landed probe below worth its forge and network calls.
+teardown_has_check_recipe_proposal() {
+  local task_dir
+  task_dir=$(fm_task_data_dir "$DATA" "$ID" 2>/dev/null) || return 1
+  [ -e "$task_dir/check-recipe.sh" ] || [ -L "$task_dir/check-recipe.sh" ]
+}
+
+# Has the task's committed work reached the project's default branch? A pushed
+# branch proves only that the work is safe, not that it landed, and a branch
+# still at its creation point (its oldest reflog entry) has no work of its own
+# to land. The proof reads the task branch's own tip, never the worktree HEAD:
+# once the reap ends the worker's `treehouse get` shell, a Treehouse pool copy
+# detaches and moves its HEAD to the default branch's current tip. A local-only
+# task lands by a fast-forward of the local default branch
+# (bin/fm-merge-local.sh); any other task needs a merged PR holding its work or
+# its content already in the default branch or recorded base branch.
+work_reached_default() {
+  local default branch head created TEARDOWN_LANDED_REV
+  branch=${TEARDOWN_WORKTREE_BRANCH_FOR_SAFETY:-}
+  [ -n "$branch" ] || branch=$(git -C "$WT" rev-parse --abbrev-ref HEAD 2>/dev/null) || return 1
+  head=$(git -C "$WT" rev-parse --verify --quiet "refs/heads/$branch^{commit}" 2>/dev/null) || return 1
+  created=$(git -C "$WT" reflog show --format=%H "refs/heads/$branch" -- 2>/dev/null | tail -1)
+  [ -n "$head" ] && [ -n "$created" ] && [ "$head" != "$created" ] || return 1
+  if [ "$MODE" = local-only ]; then
+    default=$(default_branch) || return 1
+    git -C "$WT" merge-base --is-ancestor "$head" "refs/heads/$default" 2>/dev/null
+    return
+  fi
+  TEARDOWN_LANDED_REV=$head
+  work_is_landed "$branch"
 }
 
 # The completion links this teardown already holds locally. A retained scout
@@ -4222,6 +4265,12 @@ if [ "$BACKEND" = herdr ]; then
 fi
 
 if [ "$KIND" != secondmate ] && teardown_owns_worktree; then
+  # A Treehouse pool copy detaches its HEAD once the reap ends the worker's
+  # `treehouse get` shell, so name the task branch while it is still checked
+  # out; the safety check and landed probe after the reap need it.
+  if [ -z "${TEARDOWN_WORKTREE_BRANCH_FOR_SAFETY:-}" ] && [ -d "$WT" ]; then
+    TEARDOWN_WORKTREE_BRANCH_FOR_SAFETY=$(git -C "$WT" symbolic-ref --quiet --short HEAD 2>/dev/null) || TEARDOWN_WORKTREE_BRANCH_FOR_SAFETY=
+  fi
   reap_task_worktree_processes worktree "$WT" "$TASK_TMP"
 elif [ "$KIND" != secondmate ]; then
   reap_task_worktree_processes tasktmp "$TASK_TMP"
@@ -4240,6 +4289,9 @@ fi
 # returning it on either backend path.
 if teardown_owns_worktree && [ -d "$WT" ] && [ "$FORCE" != "--force" ]; then
   validate_worktree_teardown_safety || exit 1
+  if [ "$KIND" = ship ] && teardown_has_check_recipe_proposal && work_reached_default; then
+    TEARDOWN_WORK_REACHED_DEFAULT=1
+  fi
 fi
 
 if [ "$TEARDOWN_BACKLOG_APPLIES" = 1 ]; then
@@ -4320,6 +4372,14 @@ if [ "$KIND" = ship ] && [ "$MODE" = no-mistakes ] && teardown_owns_worktree; th
   FM_HOME="$FM_HOME" FM_STATE_OVERRIDE="$STATE" FM_DATA_OVERRIDE="$DATA" \
     "$SCRIPT_DIR/fm-nm-rounds.sh" record "$ID" >/dev/null \
     || echo "warning: could not record $ID's no-mistakes fix rounds; cleanup continues" >&2
+fi
+# A ship whose own change altered how its project's app launches or is checked
+# leaves the recipe that change needs in its task folder; now that its work is
+# proved to have reached the default branch, it becomes the project's saved
+# recipe (bin/fm-check-recipe.sh).
+if [ "$KIND" = ship ] && [ "$TEARDOWN_WORK_REACHED_DEFAULT" = 1 ]; then
+  FM_HOME="$FM_HOME" FM_DATA_OVERRIDE="$DATA" "$SCRIPT_DIR/fm-check-recipe.sh" adopt "$ID" >/dev/null \
+    || echo "warning: could not adopt $ID's proposed check recipe; cleanup continues" >&2
 fi
 
 # Fix 3 (see script header): sweep remote job workers abandoned by an already

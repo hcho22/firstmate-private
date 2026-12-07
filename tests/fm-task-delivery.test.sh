@@ -414,7 +414,7 @@ STUB
         "$mode: $contract retained the scout-only write restriction"
       assert_grep "Keep project edits inside this worktree; keep proof outside it, under \`$home/data/fixture-project/$id/\`, and scratch output there or in a temporary directory." "$contract" \
         "$mode: $contract omitted the ship scratch-location rule"
-      assert_grep "Outside the worktree, write only that task material and the status and steering-inbox records authorized below." "$contract" \
+      assert_grep "Outside the worktree, write only that task material, the status and steering-inbox records authorized below, and the check recipe files named under Check recipe." "$contract" \
         "$mode: $contract omitted the ship outside-worktree write boundary"
       assert_grep "Leave the worktree clean before reporting done." "$contract" \
         "$mode: $contract omitted the clean-before-done rule"

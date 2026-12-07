@@ -4932,6 +4932,211 @@ test_teardown_records_no_rounds_for_a_direct_pr_task() {
   pass "teardown records no fix rounds for a task that ran no pipeline"
 }
 
+# A ship whose change needed a different check recipe leaves it in its task
+# folder; once cleanup has proved that work reached the default branch, the
+# proposal becomes the project's saved recipe (bin/fm-check-recipe.sh owns the
+# adoption).
+test_teardown_adopts_a_landed_ship_check_recipe() {
+  local case_dir rc=0
+  case_dir=$(make_case check-recipe-landed)
+  write_meta "$case_dir" direct-PR ship
+  wt_commit_file "$case_dir" launch.txt "new launch"
+  git -C "$case_dir/wt" push -q origin fm/task-x1 fm/task-x1:main
+  git -C "$case_dir/project" fetch -q origin
+  mkdir -p "$case_dir/data/project/task-x1"
+  printf '#!/bin/sh\necho landed\n' > "$case_dir/data/project/task-x1/check-recipe.sh"
+  run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+  expect_code 0 "$rc" "check-recipe-landed: teardown should succeed"
+  assert_grep "echo landed" "$case_dir/data/project/check-recipe.sh" \
+    "check-recipe-landed: the landed ship's proposal did not become the project's recipe"
+  [ -x "$case_dir/data/project/check-recipe.sh" ] \
+    || fail "check-recipe-landed: the adopted recipe is not executable"
+  assert_present "$case_dir/data/project/task-x1/check-recipe.sh.adopted" \
+    "check-recipe-landed: the adopted proposal was not marked adopted"
+  assert_no_grep "check recipe" "$case_dir/stderr" \
+    "check-recipe-landed: a clean adoption warned"
+  pass "teardown adopts a landed ship's proposed check recipe as its project's recipe"
+}
+
+# A pushed branch is safe to clean up but has not landed: its PR may be closed
+# unmerged. The recipe its change needed must not replace the saved recipe.
+test_teardown_adopts_no_check_recipe_from_a_pushed_unmerged_ship() {
+  local case_dir rc=0
+  case_dir=$(make_case check-recipe-unmerged)
+  write_meta "$case_dir" direct-PR ship
+  wt_commit_file "$case_dir" launch.txt "new launch"
+  git -C "$case_dir/wt" push -q origin fm/task-x1
+  git -C "$case_dir/project" fetch -q origin
+  mkdir -p "$case_dir/data/project/task-x1"
+  printf '#!/bin/sh\necho saved\n' > "$case_dir/data/project/check-recipe.sh"
+  printf '#!/bin/sh\necho unmerged\n' > "$case_dir/data/project/task-x1/check-recipe.sh"
+  run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+  expect_code 0 "$rc" "check-recipe-unmerged: teardown of pushed work should succeed"
+  assert_grep "echo saved" "$case_dir/data/project/check-recipe.sh" \
+    "check-recipe-unmerged: an unmerged branch's proposal replaced the project's saved recipe"
+  assert_present "$case_dir/data/project/task-x1/check-recipe.sh" \
+    "check-recipe-unmerged: the unmerged branch's proposal was marked adopted"
+  pass "teardown adopts no check recipe from a pushed but unmerged ship"
+}
+
+# A local-only ship lands by a fast-forward of the local default branch, so a
+# merged local-only ship's proposal becomes the saved recipe.
+test_teardown_adopts_a_merged_local_only_check_recipe() {
+  local case_dir rc=0
+  case_dir=$(make_case check-recipe-local-only)
+  write_meta "$case_dir" local-only ship
+  wt_commit_file "$case_dir" launch.txt "new launch"
+  git -C "$case_dir/project" merge -q --ff-only fm/task-x1
+  mkdir -p "$case_dir/data/project/task-x1"
+  printf '#!/bin/sh\necho saved\n' > "$case_dir/data/project/check-recipe.sh"
+  printf '#!/bin/sh\necho local\n' > "$case_dir/data/project/task-x1/check-recipe.sh"
+  run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+  expect_code 0 "$rc" "check-recipe-local-only: teardown should succeed"
+  assert_grep "echo local" "$case_dir/data/project/check-recipe.sh" \
+    "check-recipe-local-only: the merged local-only ship's proposal did not become the project's recipe"
+  assert_grep "echo saved" "$case_dir/data/project/check-recipe.sh.prev" \
+    "check-recipe-local-only: the replaced recipe was not kept"
+  pass "teardown adopts a merged local-only ship's proposed check recipe"
+}
+
+# A Treehouse pool copy returns its slot (detaching HEAD) once teardown reaps
+# the worker's `treehouse get` shell, so the landed probe after the reap must
+# still know the task branch. The shell here detaches HEAD on TERM the same way.
+test_teardown_adopts_a_merged_check_recipe_after_the_reap_detaches_head() {
+  local case_dir pid rc=0
+  case_dir=$(make_case check-recipe-detached)
+  write_meta "$case_dir" local-only ship
+  wt_commit_file "$case_dir" launch.txt "new launch"
+  printf 'local_done_head=%s\n' "$(git -C "$case_dir/wt" rev-parse HEAD)" >> "$case_dir/state/task-x1.meta"
+  FM_ROOT_OVERRIDE="$ROOT" FM_STATE_OVERRIDE="$case_dir/state" \
+    FM_DATA_OVERRIDE="$case_dir/data" FM_CONFIG_OVERRIDE="$case_dir/config" \
+    PATH="$case_dir/fakebin:${FM_TEARDOWN_TEST_PATH:-$PATH}" \
+    "$ROOT/bin/fm-merge-local.sh" task-x1 > "$case_dir/merge.out" 2>&1 \
+    || fail "check-recipe-detached: fm-merge-local.sh failed: $(cat "$case_dir/merge.out")"
+  mkdir -p "$case_dir/data/project/task-x1"
+  printf '#!/bin/sh\necho saved\n' > "$case_dir/data/project/check-recipe.sh"
+  printf '#!/bin/sh\necho detached\n' > "$case_dir/data/project/task-x1/check-recipe.sh"
+  ( cd "$case_dir/wt" && exec bash -c 'trap "git checkout -q --detach; exit 0" TERM; while :; do sleep 1; done' ) &
+  pid=$!
+  disown
+  sleep 0.3
+  kill -0 "$pid" 2>/dev/null || fail "check-recipe-detached: setup shell did not start"
+  run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+  kill -KILL "$pid" 2>/dev/null || true
+  expect_code 0 "$rc" "check-recipe-detached: teardown should succeed"
+  assert_grep "reaping leaked worktree process" "$case_dir/stderr" \
+    "check-recipe-detached: teardown did not reap the shell that detaches HEAD"
+  assert_grep "echo detached" "$case_dir/data/project/check-recipe.sh" \
+    "check-recipe-detached: the merged ship's proposal was not adopted once the reap detached HEAD"
+  pass "teardown adopts a merged ship's check recipe even when the reap detaches the worktree HEAD"
+}
+
+# Returning a Treehouse pool copy also moves its detached HEAD to the default
+# branch's newer tip, so the landed probe must judge the task branch itself: a
+# zero-commit local-only ship and a pushed but unmerged PR ship stay unadopted
+# once their worktree HEAD sits on work another task landed.
+test_teardown_adopts_no_check_recipe_when_the_reap_moves_head_to_a_newer_default() {
+  local mode case_dir tip pid rc
+  for mode in local-only direct-PR; do
+    rc=0
+    case_dir=$(make_case "check-recipe-moved-$mode")
+    write_meta "$case_dir" "$mode" ship
+    if [ "$mode" = local-only ]; then
+      git -C "$case_dir/project" -c user.email=t@t -c user.name=t \
+        commit -q --allow-empty -m "another task landed"
+      tip=$(git -C "$case_dir/project" rev-parse main)
+    else
+      wt_commit_file "$case_dir" launch.txt "new launch"
+      git -C "$case_dir/wt" push -q origin fm/task-x1
+      land_on_origin_main "$case_dir" other.txt "another task"
+      git -C "$case_dir/project" fetch -q origin
+      tip=$(git -C "$case_dir/project" rev-parse origin/main)
+    fi
+    mkdir -p "$case_dir/data/project/task-x1"
+    printf '#!/bin/sh\necho saved\n' > "$case_dir/data/project/check-recipe.sh"
+    printf '#!/bin/sh\necho unlanded\n' > "$case_dir/data/project/task-x1/check-recipe.sh"
+    ( cd "$case_dir/wt" && exec bash -c 'trap "git checkout -q --detach $1; exit 0" TERM; while :; do sleep 1; done' _ "$tip" ) &
+    pid=$!
+    disown
+    sleep 0.3
+    kill -0 "$pid" 2>/dev/null || fail "check-recipe-moved-$mode: setup shell did not start"
+    run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+    kill -KILL "$pid" 2>/dev/null || true
+    expect_code 0 "$rc" "check-recipe-moved-$mode: teardown should succeed"
+    assert_grep "reaping leaked worktree process" "$case_dir/stderr" \
+      "check-recipe-moved-$mode: teardown did not reap the shell that moves HEAD"
+    assert_grep "echo saved" "$case_dir/data/project/check-recipe.sh" \
+      "check-recipe-moved-$mode: an unlanded ship's proposal replaced the saved recipe once the reap moved HEAD to the default tip"
+    assert_present "$case_dir/data/project/task-x1/check-recipe.sh" \
+      "check-recipe-moved-$mode: an unlanded ship's proposal was marked adopted"
+  done
+  pass "teardown adopts no unlanded ship's check recipe when the reap moves HEAD to a newer default tip"
+}
+
+# A ship that never committed anything has no change to land, so a proposal it
+# left must not replace the saved recipe, whichever way its mode lands work.
+test_teardown_adopts_no_check_recipe_from_a_zero_commit_ship() {
+  local mode case_dir rc
+  for mode in direct-PR local-only; do
+    rc=0
+    case_dir=$(make_case "check-recipe-zero-$mode")
+    write_meta "$case_dir" "$mode" ship
+    mkdir -p "$case_dir/data/project/task-x1"
+    printf '#!/bin/sh\necho saved\n' > "$case_dir/data/project/check-recipe.sh"
+    printf '#!/bin/sh\necho nothing\n' > "$case_dir/data/project/task-x1/check-recipe.sh"
+    run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+    expect_code 0 "$rc" "check-recipe-zero-$mode: teardown should succeed"
+    assert_grep "echo saved" "$case_dir/data/project/check-recipe.sh" \
+      "check-recipe-zero-$mode: a zero-commit ship's proposal replaced the project's saved recipe"
+    assert_present "$case_dir/data/project/task-x1/check-recipe.sh" \
+      "check-recipe-zero-$mode: a zero-commit ship's proposal was marked adopted"
+  done
+  pass "teardown adopts no check recipe from a ship with no commits of its own"
+}
+
+# Without a proposal there is nothing to adopt, so cleanup of pushed work asks
+# no forge whether it landed.
+test_teardown_without_a_check_recipe_proposal_asks_no_forge() {
+  local case_dir forge_cli rc=0
+  case_dir=$(make_case check-recipe-none)
+  write_meta "$case_dir" direct-PR ship
+  wt_commit_file "$case_dir" launch.txt "new launch"
+  git -C "$case_dir/wt" push -q origin fm/task-x1
+  git -C "$case_dir/project" fetch -q origin
+  for forge_cli in gh gh-axi; do
+    fm_shared_stub "$case_dir/fakebin" "$forge_cli" <<SH
+#!/usr/bin/env bash
+printf '%s %s\n' "$forge_cli" "\$*" >> "$case_dir/gh.log"
+exit 1
+SH
+  done
+  run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+  expect_code 0 "$rc" "check-recipe-none: teardown of pushed work should succeed"
+  [ ! -e "$case_dir/gh.log" ] || fail "check-recipe-none: teardown with no proposal asked gh: $(cat "$case_dir/gh.log")"
+  [ ! -e "$case_dir/data/project/check-recipe.sh" ] \
+    || fail "check-recipe-none: teardown with no proposal wrote a recipe"
+  pass "teardown without a check recipe proposal asks no forge whether the work landed"
+}
+
+# A forced cleanup discards work instead of landing it, so a recipe that work
+# needed must not replace the project's saved recipe.
+test_forced_teardown_adopts_no_check_recipe() {
+  local case_dir rc=0
+  case_dir=$(make_case check-recipe-forced)
+  write_meta "$case_dir" direct-PR ship
+  wt_commit "$case_dir" "unlanded work"
+  mkdir -p "$case_dir/data/project/task-x1"
+  printf '#!/bin/sh\necho saved\n' > "$case_dir/data/project/check-recipe.sh"
+  printf '#!/bin/sh\necho discarded\n' > "$case_dir/data/project/task-x1/check-recipe.sh"
+  run_teardown "$case_dir" --force > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+  expect_code 0 "$rc" "check-recipe-forced: forced teardown should succeed"
+  assert_grep "echo saved" "$case_dir/data/project/check-recipe.sh" \
+    "check-recipe-forced: discarded work replaced the project's saved recipe"
+  assert_present "$case_dir/data/project/task-x1/check-recipe.sh" \
+    "check-recipe-forced: the discarded work's proposal was marked adopted"
+  pass "a forced teardown adopts no check recipe from discarded work"
+}
+
 test_parked_own_run_is_aborted_before_teardown() {
   local case_dir rc head
   case_dir=$(make_case parked-run-abort)
@@ -7198,6 +7403,14 @@ fm_test_run_cases \
   test_teardown_records_unavailable_spend_for_a_gone_worktree \
   test_teardown_records_the_task_rounds_to_pass \
   test_teardown_records_no_rounds_for_a_direct_pr_task \
+  test_teardown_adopts_a_landed_ship_check_recipe \
+  test_teardown_adopts_no_check_recipe_from_a_pushed_unmerged_ship \
+  test_teardown_adopts_a_merged_local_only_check_recipe \
+  test_teardown_adopts_a_merged_check_recipe_after_the_reap_detaches_head \
+  test_teardown_adopts_no_check_recipe_when_the_reap_moves_head_to_a_newer_default \
+  test_teardown_adopts_no_check_recipe_from_a_zero_commit_ship \
+  test_teardown_without_a_check_recipe_proposal_asks_no_forge \
+  test_forced_teardown_adopts_no_check_recipe \
   test_parked_own_run_is_aborted_before_teardown \
   test_parked_run_in_a_resolved_workspace_home_is_aborted \
   test_parked_own_run_concludes_on_passed_with_override_after_abort \

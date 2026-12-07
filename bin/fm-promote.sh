@@ -362,7 +362,7 @@ These current ship instructions supersede the scout delivery rules and report-ba
 Any earlier "Never push" or scout-only delivery language in this file is superseded.
 This replaces the scout rule limiting outside-worktree writes to the report and status file.
 Keep project edits inside this worktree; keep proof outside it, under \`$TASK_DIR/\`, and scratch output there or in a temporary directory.
-Outside the worktree, write only that task material and the status and steering-inbox records authorized below.
+Outside the worktree, write only that task material, the status and steering-inbox records authorized below, and the check recipe files named under Check recipe.
 Leave the worktree clean before reporting done.
 The mode-specific Definition of done below is the current delivery contract.
 
