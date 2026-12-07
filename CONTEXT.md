@@ -149,6 +149,9 @@ Inspection of an exact **Evidence Bundle** for suspected sensitive content befor
 **Privacy Finding**:
 An identifier, artifact reference, suspected region, and category for sensitive content detected during a **Privacy Review**, without copying the underlying privacy value into metadata.
 
+**Visible Proof**:
+The screenshot or screen recording that a ship's ready report names for a user-visible change, or its stated reason that no visual proof applies, kept as a **Private Output** in the task's private data folder.
+
 ## Relationships
 
 - A **Public Skill Implementation** may produce one or more **Private Outputs**.
@@ -308,6 +311,7 @@ An identifier, artifact reference, suspected region, and category for sensitive 
 - A **Publication Approval** applies only to the exact no-mistakes-staged and previewed manifest hash, **Evidence Report Identity**, artifact hashes, batch, run, reviewed head, allowed media types, and named pull request destination.
 - A **Publication Approval** does not authorize **Private Outputs** produced later.
 - A **Publication Approval** does not authorize publication to another destination.
+- **Visible Proof** is a ship delivery requirement that exists before and apart from **Visual Evidence**: the worker never publishes a capture itself, and a pull request description shows one only when the no-mistakes pipeline attaches its own test-step media.
 
 ## Example dialogue
 

@@ -401,6 +401,10 @@ test_forge_external_renders_the_review_rail() {
   awk '/^## Review tool instructions/ { emit = 1; next } emit' "$brief" > "$TMP_ROOT/brief-ext-adapter-tail"
   assert_no_grep "risk-recovery" "$TMP_ROOT/brief-ext-adapter-tail" \
     "--forge external appended Firstmate text inside the home's adapter section"
+  awk '/^## Review tool instructions \(home configuration\)$/ { exit } /^## Visible proof$/ { found = 1 } END { exit !found }' "$brief" \
+    || fail "--forge external must carry the visible-proof subsection before the home's adapter section"
+  assert_no_grep "Visible proof" "$TMP_ROOT/brief-ext-adapter-tail" \
+    "--forge external appended the proof contract inside the home's adapter section"
   assert_no_grep "personal backup remote" "$brief" "--forge external offered a backup nobody configured"
 
   printf 'backup\n' > "$home/config/external-review-backup"
@@ -553,6 +557,70 @@ test_pr_based_dod_requires_non_draft() {
       "$mode: a deliberate draft must declare a wait instead of done"
   done
   pass "fm-brief.sh: PR-based done requires a non-draft PR; a deliberate draft declares a wait"
+}
+
+# Every ship Definition of done requires visible proof for a user-visible change
+# and closes with the proof subsection and then the risk-recovery handoff. Only a
+# no-mistakes pipeline that writes the PR description may put published copies
+# in the proof line; a worker-written PR keeps captures private; a delivery with
+# no PR description carries the proof in the ready report alone. A scout ships
+# nothing and carries no proof contract. The pr=manual row also pins the
+# risk-recovery handoff that rail once skipped.
+test_ship_dod_requires_visible_proof() {
+  local home brief id args variant proof_line risk_line dod_line
+  home="$TMP_ROOT/proof-dod-home"
+  mkdir -p "$home/data"
+  while IFS='|' read -r id args variant; do
+    [ -n "$id" ] || continue
+    # shellcheck disable=SC2086 # The row's arguments must split into words.
+    FM_HOME="$home" "$ROOT/bin/fm-brief.sh" "$id" some-proj $args >/dev/null 2>&1 \
+      || fail "$id: fm-brief.sh $args should scaffold"
+    brief="$(task_data_path "$home" "$id" brief.md)"
+    assert_grep "If anything about the change is visible to a user" "$brief" "$id: ship DoD lost the visible-proof requirement"
+    assert_grep "never the captain's signed-in browser session" "$brief" "$id: proof capture must stay out of the captain's own session"
+    assert_grep "note [at=<epoch>]: proof: none - <why no visual proof applies>" "$brief" "$id: a non-visual change must state why"
+    assert_grep "bin/fm-proof.sh" "$brief" "$id: the DoD must name the check firstmate runs"
+    assert_grep "append the corrected proof line and then the same ready report again" "$brief" \
+      "$id: a resent proof must not leave the ready report hidden behind it"
+    case "$variant" in
+      pipeline)
+        assert_grep "note [at=<epoch>]: proof: <file> [<file> ...] [<url> ...]" "$brief" "$id: the pipeline rail must accept published copies"
+        assert_grep "read the PR description back" "$brief" "$id: the pipeline rail must read the PR's media back"
+        assert_grep "exposes private data" "$brief" "$id: the pipeline rail must block on published private data"
+        ;;
+      worker)
+        assert_grep "note [at=<epoch>]: proof: <file> [<file> ...]\`" "$brief" "$id: a worker-written PR names private captures only"
+        assert_grep "held privately for the reviewer" "$brief" "$id: a worker-written PR must keep captures private"
+        assert_no_grep "[<url> ...]" "$brief" "$id: a worker-written PR must not publish copies"
+        ;;
+      none)
+        assert_grep "Nothing you publish here carries media" "$brief" "$id: a rail with no PR description carries proof in the report"
+        assert_no_grep "[<url> ...]" "$brief" "$id: a rail with no PR description has no published copies"
+        ;;
+    esac
+    dod_line=$(grep -n '^# Definition of done$' "$brief" | cut -d: -f1)
+    proof_line=$(grep -n '^## Visible proof$' "$brief" | cut -d: -f1)
+    # shellcheck disable=SC2016 # The backticks are literal generated brief text.
+    risk_line=$(grep -n '^Follow the Firstmate `risk-recovery` skill' "$brief" | cut -d: -f1)
+    [ -n "$dod_line" ] && [ -n "$proof_line" ] && [ -n "$risk_line" ] \
+      || fail "$id: DoD, proof subsection, or risk handoff missing (dod=$dod_line proof=$proof_line risk=$risk_line)"
+    [ "$dod_line" -lt "$proof_line" ] && [ "$proof_line" -lt "$risk_line" ] \
+      || fail "$id: the proof subsection must sit inside the DoD, before the risk handoff"
+  done <<'ROWS'
+brief-proof-nm|--mode no-mistakes|pipeline
+brief-proof-nm-forgejo|--mode no-mistakes --forge forgejo|pipeline
+brief-proof-nm-manual|--mode no-mistakes --pr manual|worker
+brief-proof-direct|--mode direct-PR|worker
+brief-proof-direct-forgejo|--mode direct-PR --forge forgejo|worker
+brief-proof-local|--mode local-only|none
+brief-proof-gerrit|--mode direct-PR --forge gerrit|none
+brief-proof-nm-gerrit|--mode no-mistakes --forge gerrit|none
+ROWS
+  FM_HOME="$home" "$ROOT/bin/fm-brief.sh" brief-proof-scout some-proj --scout >/dev/null 2>&1 \
+    || fail "scout scaffold should succeed"
+  assert_no_grep "## Visible proof" "$(task_data_path "$home" brief-proof-scout brief.md)" \
+    "a scout ships nothing and must carry no proof contract"
+  pass "fm-brief.sh: every ship DoD requires visible proof before its risk handoff, with the rail's publication rule; scouts carry none"
 }
 
 # Pin the specific line the bug lived on: the no-mistakes DOD's no-mistakes
@@ -1948,6 +2016,7 @@ test_no_mistakes_dod_wording
 test_no_mistakes_dod_green_detection
 test_no_mistakes_dod_caps_fix_rounds
 test_pr_based_dod_requires_non_draft
+test_ship_dod_requires_visible_proof
 test_ask_user_escalation_format
 test_ship_project_memory_wording
 test_herdr_lab_contract_is_explicit_and_complete

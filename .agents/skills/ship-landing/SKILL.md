@@ -19,7 +19,12 @@ A `forge=external` task reports `done [at=<epoch>]: review <url> uploaded for re
 A direct-PR worker pushes that commit to its PR branch, and a local-only worker commits it on its ship branch.
 A no-mistakes worker re-validates it with /no-mistakes so the pipeline stays the one publisher; it never pushes from its copy.
 In no-mistakes mode the earlier `done [at=<epoch>]: {summary}` is the pipeline handoff and is not gated.
-Tell the captain the PR's full `https://...` URL copied from the worker's ready line, the resolved checks-green crew-state line, or the task's `pr=` metadata, a concise outcome summary, and the no-mistakes risk level when applicable.
+Every ship's ready report, in any mode, also declares visible proof in a `note: proof:` line whose contract `bin/fm-proof-lib.sh` owns.
+Run `bin/fm-proof.sh <id>` on it before you present the work, and before you merge or land it under standing authority.
+A refusal means the ready report is incomplete: steer the worker with the reason it prints to append a corrected proof line and then repeat its ready report, and neither present nor land the work until the check passes.
+Give the same steer for a `proof=none` whose reason does not hold because the change has a screen, page, or behavior a user can see.
+Tell the captain the PR's full `https://...` URL copied from the worker's ready line, the resolved checks-green crew-state line, or the task's `pr=` metadata, a concise outcome summary, the no-mistakes risk level when applicable, and the proof the check printed - every `file=` path and `url=` address, or the `reason=` no visual proof applies - so the captain can review the result instead of the code; a ready branch or external review carries its proof the same way.
+The main home holds no record of a secondmate's child, so a secondmate home appends the proof the check printed beside that child's ready line on its parent channel.
 A captain instruction to merge is explicit authority; `yolo` and a project's low-risk merge tier are the only standing routine merge authority.
 When neither a captain instruction nor `yolo` covers a green, in-scope PR, run `bin/fm-pr-merge.sh <id> <PR url> --low-risk` once, unless the captain asked to see that change or it is destructive, irreversible, or security-sensitive.
 It merges only when the project declares a tier and every file the PR changes is low risk; a tier refusal names its cause, such as the files outside the tier, and turns the ready PR into the usual merge ask, with those files named for the captain.
