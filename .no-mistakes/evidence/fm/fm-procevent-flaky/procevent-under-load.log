@@ -1,0 +1,2 @@
+load: 6 CPU spin loops + 12 exec-churn loops
+11:37  up 7 days, 56 mins, 4 users, load averages: 249.88 200.93 150.59
