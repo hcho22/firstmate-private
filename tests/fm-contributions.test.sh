@@ -119,7 +119,10 @@ forge_home() {
   printf '[]\n' > "$home/forge/threads.json"
   printf '[]\n' > "$home/forge/labels.json"
   printf '[]\n' > "$home/forge/events.json"
-  cat > "$home/fakebin/gh" <<'SH'
+  # Every fake forge script is a shared, warmed stub: each case's poll bounds
+  # every read at five seconds, and a newly written script's first run can wait
+  # that long behind other tests' new executables (fm_test_warm_stub).
+  fm_shared_stub "$home/fakebin" gh <<'SH'
 #!/usr/bin/env bash
 set -eu
 case "$*" in
@@ -151,7 +154,7 @@ case "$*" in
   *) printf 'unexpected gh fixture call: %s\n' "$*" >&2; exit 1 ;;
 esac
 SH
-  chmod +x "$home/fakebin/gh"
+  fm_test_warm_stub "$home/fakebin/gh"
 }
 
 with_home() {
@@ -973,7 +976,7 @@ test_read_only_views_create_no_state() {
 wrap_forge() { # home: log gh calls and apply per-call faults from $FORGE/fault
   local home=$1
   mv "$home/fakebin/gh" "$home/fakebin/gh-fixture"
-  cat > "$home/fakebin/gh" <<'SH'
+  fm_shared_stub "$home/fakebin" gh <<'SH'
 #!/usr/bin/env bash
 set -eu
 printf '%s\n' "$*" >> "$FORGE/calls"
@@ -1027,11 +1030,11 @@ esac
 exec "$(dirname "$0")/gh-fixture" "$@"
 SH
   # A controllable clock lets the budget expire between two forge calls.
-  cat > "$home/fakebin/date" <<'SH'
+  fm_shared_stub "$home/fakebin" date <<'SH'
 #!/bin/sh
 if [ "$*" = +%s ] && [ -f "$FORGE/clock" ]; then cat "$FORGE/clock"; else exec /bin/date "$@"; fi
 SH
-  chmod +x "$home/fakebin/gh" "$home/fakebin/date"
+  fm_test_warm_stub "$home/fakebin/gh"
 }
 
 schedule_forge() { # home: deterministic per-URL cost, with arbitrary PR numbers
@@ -1039,7 +1042,7 @@ schedule_forge() { # home: deterministic per-URL cost, with arbitrary PR numbers
   forge_home "$home"
   wrap_forge "$home"
   mv "$home/fakebin/gh" "$home/fakebin/gh-wrapped"
-  cat > "$home/fakebin/gh" <<'SH'
+  fm_shared_stub "$home/fakebin" gh <<'SH'
 #!/usr/bin/env bash
 set -eu
 if [ "${1:-}" = api ] && [[ "${2:-}" =~ ^repos/o/r/pulls/[0-9]+$ ]]; then
@@ -1057,7 +1060,7 @@ if [ "${1:-}" = api ] && [[ "${2:-}" =~ ^repos/o/r/pulls/[0-9]+$ ]]; then
 fi
 exec "$(dirname "$0")/gh-wrapped" "$@"
 SH
-  chmod +x "$home/fakebin/gh"
+  fm_test_warm_stub "$home/fakebin/gh"
   printf '1000\n' > "$home/forge/clock"
 }
 

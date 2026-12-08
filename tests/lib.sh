@@ -974,6 +974,33 @@ fm_shared_stub() {  # <dir> <name>; the stub body is read from stdin
   ln -s "$cached" "$dir/$name"
 }
 
+# fm_test_warm_stub <file>...: pay macOS's first-run check of each newly
+# written executable now, before a case starts timing anything. That check runs
+# once per file and host-wide one file at a time (about 0.3 s each here), so
+# while other tests keep writing fakes a stub's first run queues behind theirs:
+# 30 fresh executables started together waited up to 9.6 s for their first
+# run. A first run inside a bounded read then overruns its bound. Each file must
+# start with `#!/usr/bin/env <interpreter>`, and runs once with that
+# interpreter resolved to true, so no stub body runs. A link warms the file it
+# names, so warming an fm_shared_stub link warms its shared copy once per test
+# process.
+fm_test_warm_stub() {  # <file>...
+  local file line interpreter store noop
+  store=$(fm_shared_stub_store) || fail "could not create the shared stub store"
+  noop="$store/.warm-noop"
+  mkdir -p "$noop" || fail "could not create the stub warm-up directory"
+  for file in "$@"; do
+    IFS= read -r line < "$file" || true
+    case "$line" in
+      '#!/usr/bin/env '*) interpreter=${line#'#!/usr/bin/env '}; interpreter=${interpreter%% *} ;;
+      *) fail "cannot warm $file without running its body: its first line is not #!/usr/bin/env <interpreter>" ;;
+    esac
+    [ -e "$noop/$interpreter" ] || ln -s "$(type -P true)" "$noop/$interpreter" \
+      || fail "could not stand in for $interpreter while warming $file"
+    PATH="$noop" "$file" >/dev/null 2>&1 || fail "could not warm $file"
+  done
+}
+
 fm_shared_stub_exit0() {  # <dir> <tool>...
   local dir=$1 tool
   shift
