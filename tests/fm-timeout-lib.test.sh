@@ -821,6 +821,29 @@ PERL
   pass "fm_run_timed perl cancels before handler installation and preserves caller job control and signal handlers"
 }
 
+# The perl runner's fork silences bash's own fork-time noise, so it must still
+# hand the command the caller's stderr, apart from stdout, and still run the
+# command when the caller's stderr is closed.
+test_run_timed_perl_hands_the_command_the_callers_stderr() {
+  local dir="$TMP_ROOT/perl-stderr" rc=0
+  mkdir -p "$dir"
+  (
+    . "$ROOT/bin/fm-timeout-lib.sh"
+    PATH=$PERL_ONLY fm_run_timed 5 bash -c 'echo to-stdout; echo to-stderr >&2; exit 3'
+  ) > "$dir/out" 2> "$dir/err" || rc=$?
+  [ "$rc" -eq 3 ] || fail "the perl runner returned $rc for a command that exited 3"
+  [ "$(cat "$dir/out")" = to-stdout ] || fail "the perl runner changed the command's stdout: $(cat "$dir/out")"
+  [ "$(cat "$dir/err")" = to-stderr ] || fail "the perl runner changed the command's stderr: $(cat "$dir/err")"
+  rc=0
+  (
+    . "$ROOT/bin/fm-timeout-lib.sh"
+    PATH=$PERL_ONLY fm_run_timed 5 bash -c 'echo ran; exit 4'
+  ) > "$dir/closed-out" 2>&- || rc=$?
+  [ "$rc" -eq 4 ] || fail "the perl runner returned $rc under a closed stderr for a command that exited 4"
+  [ "$(cat "$dir/closed-out")" = ran ] || fail "the perl runner did not run the command under a closed stderr"
+  pass "fm_run_timed perl hands the command the caller's stderr, and runs it when stderr is closed"
+}
+
 test_run_timed_perl_preserves_completion_and_caller_traps() {
   local out rc status monitor
   for monitor in off on; do
@@ -1013,6 +1036,7 @@ test_run_timed_perl_timeout_ignores_wall_clock_changes
 test_run_timed_perl_interrupt_cleanup
 test_run_timed_perl_startup_interrupt_cleanup
 test_run_timed_perl_preserves_completion_and_caller_traps
+test_run_timed_perl_hands_the_command_the_callers_stderr
 test_run_timed_preserves_piped_stdin
 test_passes_the_command_status_and_output_through
 test_system_bash_preserves_completion_and_signal_statuses
