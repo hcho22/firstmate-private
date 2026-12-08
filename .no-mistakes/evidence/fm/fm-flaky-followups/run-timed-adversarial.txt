@@ -1,0 +1,16 @@
+bash: 3.2.57(1)-release
+== closed caller stderr: command still runs, status passes through
+ran
+e
+rc=4
+== bound expiry still returns 124 and kills the command (sleep 30 under a 1s bound)
+rc=124 elapsed=1s
+== piped stdin still reaches the command
+got:piped
+rc=0
+== caller's 2>&1 capture still receives the command's stderr
+captured=to-err
+== fd 3 is not leaked to the command
+fd3-closed
+== caller job control state preserved (set +m before/after)
+monitor-off

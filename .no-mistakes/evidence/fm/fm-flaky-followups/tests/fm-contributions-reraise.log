@@ -1,0 +1,22 @@
+not ok - no pending signal to acknowledge
+not ok - no pending signal to acknowledge
+not ok - no pending signal to acknowledge
+not ok - no pending signal to acknowledge
+not ok - no pending signal to acknowledge
+not ok - no pending signal to acknowledge
+not ok - no pending signal to acknowledge
+not ok - no pending signal to acknowledge
+not ok - no pending signal to acknowledge
+not ok - no pending signal to acknowledge
+not ok - no pending signal to acknowledge
+fm-contributions: observe the contribution before recording evidence
+not ok - ack review:123 failed
+not ok - no pending signal to acknowledge
+not ok - no pending signal to acknowledge
+not ok - no pending token for the older comment
+not ok - no reminder for the first comment
+not ok - thread reminders delayed the PR-level reminder past its interval
+not ok - thread reminder missing when both reminders are due: []
+not ok - a thread-tracked review suppressed its PR-level reminder until the thread reply age
+not ok - PR reminder for a review bot dropped review_bot:true
+rc=1 secs=106

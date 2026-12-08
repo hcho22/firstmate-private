@@ -1,0 +1,15 @@
+ok - a slow but advancing treehouse get completes the launch and records its worktree
+ok - a get whose processes stop changing is refused at the stall window, naming what it waits on
+ok - a get that keeps advancing but never settles is refused at the ceiling
+ok - a get that exits without a worktree is refused promptly and says so
+ok - a get that lands in the primary checkout is never adopted and is refused, naming that path and why
+ok - an unobservable get is waited on for FM_TREEHOUSE_GET_START_SECS, not a fixed sixty polls
+ok - a failed process-table read restarts nothing and refuses nothing while the get keeps advancing
+ok - a get that can never be observed is refused at FM_TREEHOUSE_GET_START_SECS, saying why
+ok - a get queued on the pool lock behind a peer that keeps working completes the launch, finding that peer once
+ok - a get queued on the pool lock behind a peer that does nothing is refused, naming that peer
+ok - a get follows the pool lock from a peer that closed it but kept working to the peer that holds it now
+ok - a second fresh dispatch in the same home proceeds while the first one's get is still running
+ok - the wait's pid record is removed on success and a refusal strands no temp root
+# all fm-spawn-treehouse-wait tests passed
+rc=0 secs=91

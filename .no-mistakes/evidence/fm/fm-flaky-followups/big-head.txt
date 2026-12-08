@@ -1,0 +1,2 @@
+== head lib, 2000 iters
+iterations=2000 setpgid_noise=0 other_unexpected_stderr=0 wrong_status=0

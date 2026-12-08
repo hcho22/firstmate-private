@@ -1,0 +1,12 @@
+== /Users/hcho/.no-mistakes/evidence/01M9AG8075NBX8DT0D3RBDH24D/base-fm-timeout-lib.sh
+stdout:
+cmd fd2 OPEN -> 
+e
+rc=4
+terminal stderr:
+== /Users/hcho/.no-mistakes/worktrees/5e4a80ba0eae/01M9AG8075NBX8DT0D3RBDH24D/bin/fm-timeout-lib.sh
+stdout:
+cmd fd2 OPEN -> 
+e
+rc=4
+terminal stderr:

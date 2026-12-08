@@ -1,0 +1,3 @@
+== base lib, 2000 iters
+iterations=2000 setpgid_noise=1 other_unexpected_stderr=0 wrong_status=0
+sample noisy stderr: $'/Users/hcho/.no-mistakes/evidence/01M9AG8075NBX8DT0D3RBDH24D/base-fm-timeout-lib.sh: child setpgid (77315 to 77315): Operation not permitted\ncmd-err'

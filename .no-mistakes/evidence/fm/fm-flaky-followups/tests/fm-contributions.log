@@ -1,0 +1,415 @@
+not ok - oldest-observation order at sweep 0 was 10
+11, expected 11 12
+not ok - a failing head monopolized the scheduler (error): 10
+8
+9
+not ok - a rejected owner consumed a read slot: 9
+10
+ok - a newly created owner keeps its observation while a later refused URL updates only scheduler state
+ok - unsafe scheduler state is refused before forge reads or writes
+ok - an unplaceable task folder is skipped and counted without stopping the poll
+ok - a PR policy lives in the task data folder and settles from there
+not ok - default polling must report only the maintainer
+not ok - only the other account should have a pending issue reply
+not ok - a linked ticket admitted a non-maintainer or its opener
+ok - a declared settlement defers quietly while another command holds the task
+ok - a task settled by its first PR gets no closed event for its second closed PR
+ok - a declared release waits while the home is away and applies on the next attended poll
+ok - a declared release waits while another process holds the away-record lock
+ok - linking a follow-up PR keeps the declared policy valid
+ok - a closed PR of a task without a captain hold raises no event
+not ok - the first held owner was not told about the closure
+ok - retained delivery keeps its PR policy and interrupted settlement replays once
+ok - errored evidence, a different PR, and a changed question cannot settle a hold
+ok - forge events settle only declared questions and preserve unfinished work
+ok - disabled, unmatched, and superseded policies cannot settle a hold
+not ok - published deliveries must report actors and measured coverage: {
+  "schema": "fm-bearings.v1",
+  "home": "fm-contributions.mIa9cz/actors",
+  "generated": "2026-09-16T08:00:00Z",
+  "prs": "not_requested (run: /bearings include PRs)",
+  "contributions": {
+    "scope": "owned contributions per home",
+    "known": 4,
+    "checked": 3,
+    "counts": {
+      "captain": 1,
+      "fleet": 1,
+      "maintainer": 1,
+      "nobody": 1
+    },
+    "complete": false,
+    "proven_clear": false,
+    "unmeasured_homes": 0,
+    "unreadable_records": 0,
+    "unmeasured": 0,
+    "stale_verdicts": 0,
+    "missing_verdicts": 0,
+    "captain_omitted": 0,
+    "captain": [
+      {
+        "task": "own",
+        "url": "https://github.com/o/r/pull/1",
+        "kind": "pr",
+        "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "reason": "choose scope",
+        "hold": "own",
+        "verdict_freshness": null,
+        "verdict_head": null,
+        "verdict_source": null,
+        "checked_at": "2026-09-16T08:00:00Z",
+        "owner": "(main)"
+      }
+    ]
+  },
+  "in_flight": [],
+  "secondmates": [],
+  "secondmate_reconcile": [],
+  "decisions_open": [
+    {
+      "id": "own",
+      "key": "own",
+      "verb": "captain-hold",
+      "summary": "Contribution own: choose scope",
+      "question": "Contribution own: choose scope",
+      "owner": "(main)"
+    }
+  ],
+  "landed": [],
+  "gates": [
+    {
+      "id": "repair",
+      "title": "Contribution repair",
+      "blocked_by": "-",
+      "reason": "-",
+      "owner": "(main)",
+      "filed": null
+    },
+    {
+      "id": "external",
+      "title": "Contribution external",
+      "blocked_by": "-",
+      "reason": "-",
+      "owner": "(main)",
+      "filed": null
+    },
+    {
+      "id": "landed",
+      "title": "Contribution landed",
+      "blocked_by": "-",
+      "reason": "-",
+      "owner": "(main)",
+      "filed": null
+    }
+  ],
+  "reports": [],
+  "recorded_prs": [],
+  "rounds_by_project": [],
+  "rounds_per_pr": [],
+  "omitted": [
+    {
+      "surface": "backlog item bodies",
+      "reveal": "--fields bodies"
+    },
+    {
+      "surface": "task paths",
+      "reveal": "--fields paths"
+    },
+    {
+      "surface": "watch/steer actions",
+      "reveal": "--fields actions"
+    },
+    {
+      "surface": "healthy endpoint detail",
+      "reveal": "--fields endpoints"
+    },
+    {
+      "surface": "full gate title and reason text",
+      "reveal": "--fields gate-text"
+    },
+    {
+      "surface": "full scout-report inventory",
+      "reveal": "--all-reports"
+    },
+    {
+      "surface": "live PR discovery + checks",
+      "reveal": "--include-prs"
+    }
+  ]
+}
+not ok - a verdict on a replaced head must be STALE, not current captain work: {
+  "schema": "fm-bearings.v1",
+  "home": "fm-contributions.mIa9cz/stale",
+  "generated": "2026-09-16T08:00:00Z",
+  "prs": "not_requested (run: /bearings include PRs)",
+  "contributions": {
+    "scope": "owned contributions per home",
+    "known": 1,
+    "checked": 0,
+    "counts": {
+      "captain": 0,
+      "fleet": 1,
+      "maintainer": 0,
+      "nobody": 0
+    },
+    "complete": false,
+    "proven_clear": false,
+    "unmeasured_homes": 0,
+    "unreadable_records": 0,
+    "unmeasured": 0,
+    "stale_verdicts": 0,
+    "missing_verdicts": 0,
+    "captain_omitted": 0,
+    "captain": []
+  },
+  "in_flight": [],
+  "secondmates": [],
+  "secondmate_reconcile": [],
+  "decisions_open": [],
+  "landed": [],
+  "gates": [
+    {
+      "id": "changed",
+      "title": "Contribution changed",
+      "blocked_by": "-",
+      "reason": "-",
+      "owner": "(main)",
+      "filed": null
+    }
+  ],
+  "reports": [],
+  "recorded_prs": [],
+  "rounds_by_project": [],
+  "rounds_per_pr": [],
+  "omitted": [
+    {
+      "surface": "backlog item bodies",
+      "reveal": "--fields bodies"
+    },
+    {
+      "surface": "task paths",
+      "reveal": "--fields paths"
+    },
+    {
+      "surface": "watch/steer actions",
+      "reveal": "--fields actions"
+    },
+    {
+      "surface": "healthy endpoint detail",
+      "reveal": "--fields endpoints"
+    },
+    {
+      "surface": "full gate title and reason text",
+      "reveal": "--fields gate-text"
+    },
+    {
+      "surface": "full scout-report inventory",
+      "reveal": "--all-reports"
+    },
+    {
+      "surface": "live PR discovery + checks",
+      "reveal": "--include-prs"
+    }
+  ]
+}
+ok - unchecked ownership is disclosed and cannot prove silence
+not ok - newest distinct check must not inherit an earlier success: {
+  "schema": "fm-bearings.v1",
+  "home": "fm-contributions.mIa9cz/no-verdict",
+  "generated": "2026-09-16T08:00:00Z",
+  "prs": "not_requested (run: /bearings include PRs)",
+  "contributions": {
+    "scope": "owned contributions per home",
+    "known": 1,
+    "checked": 0,
+    "counts": {
+      "captain": 0,
+      "fleet": 1,
+      "maintainer": 0,
+      "nobody": 0
+    },
+    "complete": false,
+    "proven_clear": false,
+    "unmeasured_homes": 0,
+    "unreadable_records": 0,
+    "unmeasured": 0,
+    "stale_verdicts": 0,
+    "missing_verdicts": 0,
+    "captain_omitted": 0,
+    "captain": []
+  },
+  "in_flight": [],
+  "secondmates": [],
+  "secondmate_reconcile": [],
+  "decisions_open": [],
+  "landed": [],
+  "gates": [
+    {
+      "id": "missing",
+      "title": "Contribution missing",
+      "blocked_by": "-",
+      "reason": "-",
+      "owner": "(main)",
+      "filed": null
+    }
+  ],
+  "reports": [],
+  "recorded_prs": [],
+  "rounds_by_project": [],
+  "rounds_per_pr": [],
+  "omitted": [
+    {
+      "surface": "backlog item bodies",
+      "reveal": "--fields bodies"
+    },
+    {
+      "surface": "task paths",
+      "reveal": "--fields paths"
+    },
+    {
+      "surface": "watch/steer actions",
+      "reveal": "--fields actions"
+    },
+    {
+      "surface": "healthy endpoint detail",
+      "reveal": "--fields endpoints"
+    },
+    {
+      "surface": "full gate title and reason text",
+      "reveal": "--fields gate-text"
+    },
+    {
+      "surface": "full scout-report inventory",
+      "reveal": "--all-reports"
+    },
+    {
+      "surface": "live PR discovery + checks",
+      "reveal": "--include-prs"
+    }
+  ]
+}
+not ok - supervisor cannot retrieve captured signal
+ok - a host without shasum keys contribution signals with sha256sum
+not ok - supervisor cannot retrieve captured signal
+not ok - supervisor cannot retrieve captured signal
+not ok - a Greptile inline comment must be the only pending signal: []
+ok - review-bot watching is off until a home lists a bot
+not ok - the armed check did not retain its configured review-bot allowlist: []
+ok - ready-for-pr on a filed issue becomes a planning wake
+not ok - a fresh open issue did not remain measured maintainer triage
+not ok - repeated polling erased the absent lane from measured readiness
+ok - mixed freshness retains measured captain work and discloses the gap
+ok - malformed durable evidence cannot prove silence
+not ok - add/remove between polls lost ready-for-pr transition
+fm-contributions: observe the contribution before recording evidence
+not ok - could not record judged head
+not ok - refusal does not name exactly the accepted actors: fm-contributions: observe the contribution before recording evidence
+fm-contributions: observe the contribution before recording evidence
+not ok - could not record verdict on the observed replacement
+not ok - an unavailable current head became a fresh or stale verdict
+not ok - away yolo delivery requiring a merge remained captain work
+actionable: PR https://github.com/o/r/pull/8 is registered but its ready line did not reach the parent channel (rc=3)
+not ok - cross-home away yolo delivery requiring a merge remained captain work
+not ok - endpoint retirement lost published ownership or proved nothing
+ok - unsupported forge coverage is disclosed without inventing fleet work
+ok - held unsupported forge coverage remains unmeasured
+not ok - legacy cleanup changed evidence beyond its unsupported error
+not ok - an existing GitHub failure episode re-alerted: contributions: observation unavailable for https://github.com/o/r/pull/8 - core read exited 1 with 20s of budget left: gh: Bad Gateway (HTTP 502)
+not ok - shared contribution owners did not retain their separate acknowledgements
+not ok - watcher wrapped a durable contribution wake into diagnostics: 
+ok - expired child unsupported-forge coverage remains unmeasured
+ok - watcher surfaces one newly durable contribution signal without re-ringing it
+not ok - measured child coverage did not reach parent
+not ok - an unreadable signal record was presented as an empty inbox
+not ok - data root '/private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-contributions.mIa9cz/task-identity/data' named tasks [
+  "*",
+  "-dash",
+  "café",
+  "dot.ted",
+  "nl",
+  "plain"
+], expected [
+  "*",
+  "-dash",
+  "café",
+  "dot.ted",
+  "nl",
+  "plain",
+  "two words"
+]
+not ok - snapshot did not read the saved record without a state directory
+ok - budget exhausted mid-observation (exhaust) keeps the prior record and stays silent
+ok - budget exhausted mid-observation (hang) keeps the prior record and stays silent
+ok - a genuine forge failure inside the budget still records the error, its cause and wakes
+ok - one HTTP 500 is retried once and a successful retry stays healthy
+ok - two transient failures wake once and name the failed read in the record
+ok - an HTTP 404 is reported without retrying
+ok - real gh error shapes drive the intended retry decision and keep their error
+not ok - the seeded PR read failure did not run before the issue
+jq: error (at /var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T//fm-contributions.ycynd8/after.json:1): null (null) cannot be matched, as it is not a string
+ok - a URL owned by two tasks is observed once and every owner receives the result
+not ok - a merged contribution woke again when a later read would fail: contributions: observation unavailable for https://github.com/o/r/pull/8 - core read exited 1 with 20s of budget left: gh: Bad Gateway (HTTP 502)
+not ok - a late owner reactivated a terminal contribution: contributions: observation unavailable for https://github.com/o/r/pull/8 - core read exited 1 with 20s of budget left: gh: Bad Gateway (HTTP 502)
+not ok - an owner whose saved row stayed open did not converge on the known terminal observation: {
+  "schema": "fm-contributions.v1",
+  "task": "duplicate",
+  "records": [
+    {
+      "url": "https://github.com/o/r/pull/8",
+      "kind": "pr",
+      "checked_at": "2026-09-16T08:00:00Z",
+      "error": null,
+      "pending": [],
+      "seen": [],
+      "verdict": null,
+      "observation": {
+        "head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "state": "merged",
+        "draft": false,
+        "mergeable": "mergeable",
+        "review_decision": "APPROVED",
+        "can_merge": false,
+        "checks": [
+          {
+            "name": "test",
+            "id": 1,
+            "status": "completed",
+            "conclusion": "success",
+            "started_at": "2026-09-16T08:00:00Z"
+          }
+        ],
+        "reviews": [],
+        "events": []
+      },
+      "notified": []
+    }
+  ]
+}
+ok - an open PR linked from a done task keeps being observed
+ok - a home with many settled records still observes its open PR within the check bound
+ok - a home with many settled records and a malformed one still observes its open PR within the check bound
+not ok - records without a trailing newline named tasks ["alpha","beta"]
+not ok - records spanning read batches yielded 99 pending tasks, expected 101
+ok - a later URL waits when fewer than fifteen seconds remain for its observation
+ok - eight 3-second PR reads complete fresh within one 20-second poll cycle
+ok - a read killed at the five-second bound is budget refusal and stays silent
+not ok - a tail PR began without its observation reserve
+ok - the effective budget is cut down to the watcher per-check bound with margin
+ok - generated checks enforce configured and inherited budgets at runtime
+not ok - an unchanged read failure woke again on the next cycle: contributions: observation unavailable for https://github.com/o/r/pull/8 - core read exited 1 with Ns of budget left: gh: Bad Gateway (HTTP 502)
+not ok - a late owner restarted an unchanged failure episode: contributions: observation unavailable for https://github.com/o/r/pull/8 - core read exited 1 with 19s of budget left: gh: Bad Gateway (HTTP 502)
+fm-contributions: contribution is not recorded for this durable task
+not ok - retire of an owned unreadable contribution failed
+not ok - a known final contribution triggered a forge read
+fm-contributions: contribution is not recorded for this durable task
+not ok - first retire failed
+not ok - no pending signal to acknowledge
+not ok - no pending signal to acknowledge
+not ok - a plain comment was raised again, or a tracked thread was not: 
+not ok - no pending signal to acknowledge
+ok - a closed pull request stops raising its threads
+not ok - no pending signal to acknowledge
+not ok - no pending signal to acknowledge
+not ok - pending lost the maintainer review signals: []
+not ok - 52 contribution regressions
+rc=1 secs=625

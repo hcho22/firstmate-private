@@ -1,0 +1,5 @@
+== base (a0897880) lib, 500 iters, alongside 9 concurrent test suites
+iterations=500 setpgid_noise=1 other_unexpected_stderr=0 wrong_status=0
+sample noisy stderr: $'/Users/hcho/.no-mistakes/evidence/01M9AG8075NBX8DT0D3RBDH24D/base-fm-timeout-lib.sh: child setpgid (74046 to 74046): Operation not permitted\ncmd-err'
+== head (77855ceb) lib, 500 iters
+iterations=500 setpgid_noise=0 other_unexpected_stderr=0 wrong_status=0
