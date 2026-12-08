@@ -35,11 +35,17 @@ herdr_forget_inherited_pane
 SESSION="fm-lab-backend-smoke-$$"
 export HERDR_SESSION="$SESSION"
 SM_SCRATCH=
+SUITE_HOME=$(mktemp -d "${TMPDIR:-/tmp}/fm-herdr-smoke-home.XXXXXX")
 cleanup_all() {
   [ -n "$SM_SCRATCH" ] && rm -rf "$SM_SCRATCH"
+  rm -rf "$SUITE_HOME"
   herdr_safe_stop_and_delete "$SESSION"
 }
 trap cleanup_all EXIT
+# The code root is no home of this suite's: the backend's home-wide state
+# (locks, journals) resolves under this scratch home instead.
+export FM_HOME="$SUITE_HOME"
+mkdir -p "$FM_HOME/state"
 fm_herdr_lab_prepare "$SESSION" || fail "could not prepare isolated Herdr lab session"
 
 # shellcheck source=/dev/null
