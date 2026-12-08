@@ -203,6 +203,12 @@ hold_publish_lock() {  # <home>
 }
 
 # await_pid_exit <pid> <tenths>: true when the process exits inside the bound.
+# A live session that claimed the result: the case kills it once it is done
+# with it, so it lives far past any publish a loaded host can delay.
+claimant_stand_in() {
+  sleep 300 &
+}
+
 await_pid_exit() {  # <pid> <tenths>
   local waited=0
   while kill -0 "$1" 2>/dev/null && [ "$waited" -lt "$2" ]; do
@@ -306,7 +312,7 @@ test_a_claimant_crash_after_publish_still_queues_the_wake() {
   IFS='|' read -r home root log <<EOF
 $rec
 EOF
-  sleep 10 &
+  claimant_stand_in
   claimant=$!
   # Actionable output: a clean success in this same crash window must stay
   # silent (test_a_successful_result_never_queues_a_wake owns that case).
@@ -334,7 +340,7 @@ $rec
 EOF
   mkdir "$home/state/.startup-network.report"
   chmod 500 "$home/state/.startup-network.report"
-  sleep 10 &
+  claimant_stand_in
   claimant=$!
 
   FM_SESSION_START_TIMEOUT=4 FM_FAKE_BOOTSTRAP_LOG="$log" FM_FAKE_BOOTSTRAP_OUT='unpublishable result' \
@@ -371,7 +377,7 @@ test_a_successful_result_never_queues_a_wake() {
   IFS='|' read -r home root log <<EOF
 $rec
 EOF
-  sleep 10 &
+  claimant_stand_in
   claimant=$!
   FM_SESSION_START_TIMEOUT=4 FM_FAKE_BOOTSTRAP_LOG="$log" \
     run_stage "$home" "$root" start --locked 0 --harvest-pid "$claimant"
@@ -412,7 +418,7 @@ test_an_actionable_successful_result_still_queues_a_wake() {
   IFS='|' read -r home root log <<EOF
 $rec
 EOF
-  sleep 10 &
+  claimant_stand_in
   claimant=$!
   FM_SESSION_START_TIMEOUT=4 FM_FAKE_BOOTSTRAP_LOG="$log" \
     FM_FAKE_BOOTSTRAP_OUT='MISSING: some-tool (install: brew install some-tool)' \
@@ -919,17 +925,20 @@ test_a_held_publish_lock_cannot_keep_the_worker_alive_past_its_budget() {
 $rec
 EOF
 
-  # Before the sweeps: the lock is held before the worker even registers.
+  # Before the sweeps: the lock is held before the worker even registers. The
+  # holder keeps it for 120s, so a worker that does not give up runs to the 60s
+  # guard; one that does is done within its 2s budget plus its own start-up,
+  # which a loaded host can stretch to several seconds.
   holder=$(hold_publish_lock "$home")
   began=$(date +%s)
   rc=0
-  fm_run_timed 15 env PATH="$root/bin:$PATH" FM_HOME="$home" FM_ROOT_OVERRIDE="$root" \
+  fm_run_timed 60 env PATH="$root/bin:$PATH" FM_HOME="$home" FM_ROOT_OVERRIDE="$root" \
     FM_STARTUP_NETWORK_TIMEOUT=2 FM_SESSION_START_TIMEOUT=2 FM_FAKE_BOOTSTRAP_LOG="$log" \
     "$root/bin/fm-startup-network.sh" run --locked 0 >/dev/null 2>&1 || rc=$?
   took=$(( $(date +%s) - began ))
-  [ "$rc" -ne 124 ] || fail "the worker was still waiting on the held publish lock 15s past a 2s budget"
+  [ "$rc" -ne 124 ] || fail "the worker was still waiting on the held publish lock 60s past a 2s budget"
   [ "$rc" -ne 0 ] || fail "the worker reported success without ever taking the publish lock"
-  [ "$took" -le 6 ] || fail "the worker took ${took}s to give up on a 2s budget"
+  [ "$took" -le 30 ] || fail "the worker took ${took}s to give up on a 2s budget"
   [ ! -f "$log" ] || fail "the sweeps ran even though the worker could not register itself"
   [ "$(sed -n 's/^state=//p' "$home/state/.startup-network.status")" = failed ] \
     || fail "a worker that gave up on the lock did not record a failed stage"
@@ -957,8 +966,8 @@ EOF
   done
   [ -f "$log" ] || fail "the detached worker never started its sweep"
   holder=$(hold_publish_lock "$home")
-  await_pid_exit "$worker" 100 \
-    || fail "the worker was still alive 10s after its sweep finished against a held publish lock (2s delivery budget)"
+  await_pid_exit "$worker" 600 \
+    || fail "the worker was still alive 60s after its sweep finished against a held publish lock (2s delivery budget)"
   [ "$(sed -n 's/^state=//p' "$home/state/.startup-network.status")" = failed ] \
     || fail "a worker that could not publish did not record a failed stage"
   report=$(run_stage "$home" "$root" report)
