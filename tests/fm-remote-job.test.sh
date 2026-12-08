@@ -1385,26 +1385,26 @@ quiet_heartbeat_stays_fresh() { # <state> <account-home> <label>
     sleep 0.5
   done
 }
-# The pickup latency is counted in the worker's own idle waits, from staging to
-# the job's start, rather than in wall time, which a loaded host stretches: a
-# job claimed on the next pass starts after at most one wait plus one taken
-# while its lane starts.
+# The pickup latency is counted in the worker's own idle waits, from the job's
+# publication at the end of staging to its start, rather than in wall time,
+# which a loaded host stretches: a job claimed on the next pass starts after at
+# most one wait plus one taken while its lane starts.
 quiet_stage_completes() { # <state> <account-home> <idle-count-file> <label>
   local waits
   (
     FM_REMOTE_JOB_STATE_ROOT="$1"
     FM_REMOTE_JOB_QUEUE_TIMEOUT=60
     FM_REMOTE_JOB_TIMEOUT=30
-    : > "$QUIET_EXEC_LOG"
     fm_remote_job_stage "$2" "$REMOTE_ROOT" "$REMOTE_HOME" fm-idle-count-job.sh "$QUIET_EXEC_LOG" "$3" \
       < /dev/null > /dev/null || exit 1
+    grep -cx 'sleep 1' "$QUIET_EXEC_LOG" > "$3.published" || [ -s "$3.published" ] || exit 1
     fm_remote_job_wait "$2" "$FM_REMOTE_JOB_ID" || exit 1
     [ "$FM_REMOTE_JOB_EXIT" -eq 0 ] || exit 1
     fm_remote_job_reap "$2" "$FM_REMOTE_JOB_ID"
   ) || fail "a job staged to the $4 worker did not complete"
   assert_present "$3" "the job staged to the $4 worker did not run"
-  waits=$(cat "$3")
-  [ "$waits" -le 3 ] \
+  waits=$(( $(cat "$3") - $(cat "$3.published") ))
+  [ "$waits" -le 2 ] \
     || fail "a job staged to the $4 worker waited $waits idle passes before it started"
 }
 quiet_stop() { # <pid>
