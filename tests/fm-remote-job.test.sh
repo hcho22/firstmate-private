@@ -92,6 +92,13 @@ cat > "$REMOTE_ROOT/bin/fm-touch-job.sh" <<'SH'
 #!/bin/bash
 printf 'ran\n' > "$1"
 SH
+# Record, as the job starts, how many one-second idle waits the worker has
+# logged in the exec log $1, so a case can count the passes before a pickup.
+cat > "$REMOTE_ROOT/bin/fm-idle-count-job.sh" <<'SH'
+#!/bin/bash
+/usr/bin/grep -cx 'sleep 1' "$1" > "$2"
+exit 0
+SH
 cat > "$REMOTE_ROOT/bin/fm-shutdown-job.sh" <<'SH'
 #!/bin/bash
 # Ignore every stop signal but KILL, record this pid, and hold until the case
@@ -112,6 +119,9 @@ head -c 1200000 < /dev/zero >&2
 exit 23
 SH
 chmod +x "$REMOTE_ROOT/bin"/*.sh
+# Pay this new script's first-run check now: the job counts idle waits as it
+# starts, and a first run held by that check would count waits it caused.
+"$REMOTE_ROOT/bin/fm-idle-count-job.sh" /dev/null "$TMP_ROOT/idle-count-warm"
 cat > "$RUNTIME_BIN/perl" <<'SH'
 #!/bin/bash
 printf 'invoked\n' >> "$FM_FAKE_PERL_LOG"
@@ -397,8 +407,12 @@ file_inode() {
 }
 
 printf 'first line\nsecond line\n' > "$TMP_ROOT/stdin"
+# The probe must complete, so it takes stage_guarded_job's bounds rather than
+# the suite's five-second ones: its script is newly written, and a loaded host
+# can hold a new script's first run that long.
 # shellcheck disable=SC2016 # Literal shell-looking argv is an injection probe.
-TOP_SECRET=must-not-cross fm_remote_job_stage "$ACCOUNT_HOME" "$REMOTE_ROOT" "$REMOTE_HOME" \
+TOP_SECRET=must-not-cross FM_REMOTE_JOB_QUEUE_TIMEOUT=600 FM_REMOTE_JOB_TIMEOUT=$((EVENT_WAIT_SECONDS * 2)) \
+  fm_remote_job_stage "$ACCOUNT_HOME" "$REMOTE_ROOT" "$REMOTE_HOME" \
   fm-probe-job.sh 'two words' '$(not executed)' < "$TMP_ROOT/stdin" > /dev/null
 JOB_ID=$FM_REMOTE_JOB_ID
 JOB_DIR="$STATE_ROOT/jobs/$JOB_ID"
@@ -495,7 +509,9 @@ NEW_WORKER_PID=$(cat "$STATE_ROOT/worker.pid")
 [ "$NEW_WORKER_PID" != "$OLD_WORKER_PID" ] || fail "ensure retained a worker bound to a different code root"
 ! kill -0 -- "-$OLD_WORKER_PGID" 2>/dev/null \
   || fail "ensure left the replaced worker supervisor group alive"
-fm_remote_job_stage "$ACCOUNT_HOME" "$RELOCATED_ROOT" "$REMOTE_HOME" fm-probe-job.sh < /dev/null > /dev/null
+# A completing probe from a freshly copied root: stage_guarded_job's bounds.
+FM_REMOTE_JOB_QUEUE_TIMEOUT=600 FM_REMOTE_JOB_TIMEOUT=$((EVENT_WAIT_SECONDS * 2)) \
+  fm_remote_job_stage "$ACCOUNT_HOME" "$RELOCATED_ROOT" "$REMOTE_HOME" fm-probe-job.sh < /dev/null > /dev/null
 JOB_ID=$FM_REMOTE_JOB_ID
 fm_remote_job_wait "$ACCOUNT_HOME" "$JOB_ID" || fail "$FM_REMOTE_JOB_ERROR"
 [ "$FM_REMOTE_JOB_EXIT" -eq 0 ] || fail "the relocated worker rejected its configured code root"
@@ -1305,7 +1321,7 @@ QUIET_HOME="$TMP_ROOT/quiet-account"
 QUIET_STATE="$TMP_ROOT/quiet-state"
 QUIET_SHIM="$TMP_ROOT/quiet-shim"
 QUIET_EXEC_LOG="$TMP_ROOT/quiet-execs"
-QUIET_TOUCHED="$TMP_ROOT/quiet-touched"
+QUIET_IDLE_COUNT="$TMP_ROOT/quiet-idle-count"
 mkdir -p "$QUIET_HOME" "$QUIET_SHIM"
 for QUIET_TOOL in sleep chmod mktemp mv rm date stat uname dirname basename wc tr tail head ps sort cat mkdir rmdir; do
   QUIET_REAL=$(PATH=/usr/bin:/bin command -v "$QUIET_TOOL") || continue
@@ -1369,22 +1385,27 @@ quiet_heartbeat_stays_fresh() { # <state> <account-home> <label>
     sleep 0.5
   done
 }
-quiet_stage_completes() { # <state> <account-home> <touched> <label>
-  local began=$SECONDS elapsed
+# The pickup latency is counted in the worker's own idle waits, from staging to
+# the job's start, rather than in wall time, which a loaded host stretches: a
+# job claimed on the next pass starts after at most one wait plus one taken
+# while its lane starts.
+quiet_stage_completes() { # <state> <account-home> <idle-count-file> <label>
+  local waits
   (
     FM_REMOTE_JOB_STATE_ROOT="$1"
     FM_REMOTE_JOB_QUEUE_TIMEOUT=60
     FM_REMOTE_JOB_TIMEOUT=30
-    fm_remote_job_stage "$2" "$REMOTE_ROOT" "$REMOTE_HOME" fm-touch-job.sh "$3" \
+    : > "$QUIET_EXEC_LOG"
+    fm_remote_job_stage "$2" "$REMOTE_ROOT" "$REMOTE_HOME" fm-idle-count-job.sh "$QUIET_EXEC_LOG" "$3" \
       < /dev/null > /dev/null || exit 1
     fm_remote_job_wait "$2" "$FM_REMOTE_JOB_ID" || exit 1
     [ "$FM_REMOTE_JOB_EXIT" -eq 0 ] || exit 1
     fm_remote_job_reap "$2" "$FM_REMOTE_JOB_ID"
   ) || fail "a job staged to the $4 worker did not complete"
-  elapsed=$((SECONDS - began))
   assert_present "$3" "the job staged to the $4 worker did not run"
-  [ "$elapsed" -le 5 ] \
-    || fail "a job staged to the $4 worker waited ${elapsed}s"
+  waits=$(cat "$3")
+  [ "$waits" -le 3 ] \
+    || fail "a job staged to the $4 worker waited $waits idle passes before it started"
 }
 quiet_stop() { # <pid>
   kill -TERM "$1"
@@ -1405,9 +1426,9 @@ quiet_heartbeat_stays_fresh "$QUIET_STATE" "$QUIET_HOME" idle
 pass "an idle worker keeps its readiness heartbeat fresh between passes"
 
 # The one-second idle bound is the pickup latency: a job staged to an idle
-# worker is claimed on its next pass and completes within a few seconds.
-quiet_stage_completes "$QUIET_STATE" "$QUIET_HOME" "$QUIET_TOUCHED" idle
-pass "an idle worker claims and publishes a staged job within a few seconds"
+# worker is claimed on its next pass.
+quiet_stage_completes "$QUIET_STATE" "$QUIET_HOME" "$QUIET_IDLE_COUNT" idle
+pass "an idle worker claims a staged job on its next pass and publishes its result"
 
 # Hoisting setup out of every pass must not drop the worker's own repair of the
 # queue directories' 0700 modes: the periodic sweep still re-applies them with
