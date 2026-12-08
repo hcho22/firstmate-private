@@ -180,7 +180,10 @@ arm() {
 opt() { : > "$1/config/$2"; }
 
 pass_once() { # home -> the registered check's output
-  with_home "$1" bash "$1/state/pr-health.check.sh" || fail 'the PR health check failed'
+  # A pass stops its forge reads 5s before FM_CHECK_TIMEOUT and leaves them
+  # unsettled for the next pass, so on a loaded host the production 30s bound
+  # shifts which pass reads what; these passes pin a bound no case reaches.
+  with_home "$1" env FM_CHECK_TIMEOUT=120 bash "$1/state/pr-health.check.sh" || fail 'the PR health check failed'
 }
 
 expect_silent() { # home why
@@ -195,6 +198,29 @@ expect_one() { # home pattern why
   if [ "$(printf '%s\n' "$out" | grep -c .)" != 1 ] || ! printf '%s\n' "$out" | grep -E "$2" >/dev/null; then
     fail "$3: $out"
   fi
+}
+
+# The watcher stops a poll with TERM at its check bound or its own stop, so the
+# poll must end while its current child still runs and release its lock; a TERM
+# trap body promised neither, because bash runs it only once the child returns
+# and bash 5.2 can drop it (the stop-signal comment in bin/fm-pr-health.sh).
+# The poll's read of its fingerprint record is held past the exit wait.
+test_term_stops_a_poll_blocked_in_a_child() {
+  local home pid
+  home=$(new_home term-blocked)
+  mkdir -p "$home/held" "$home/tmp"
+  printf '{"schema":"fm-pr-health.v1","prs":{},"branches":{},"ownership_error":false}\n' > "$home/state/pr-health.json"
+  cp "$home/state/pr-health.json" "$home/held/health.before"
+  fm_test_hold_child "$home/fakebin" jq "$(command -v jq)" "$home/held" '-e*fm-pr-health.v1*'
+  TMPDIR="$home/tmp" with_home "$home" fm_test_pid_exec "$home/held/pid" \
+    "$ROOT/bin/fm-pr-health.sh" poll > "$home/poll.out" 2>&1 &
+  pid=$!
+  fm_test_term_mid_child "$pid" "$home/held" "term blocked health poll"
+  expect_code 143 "$FM_TEST_TERM_RC" "a TERMed health poll must exit 143"
+  assert_absent "$home/state/.pr-health.lock" 'the stopped poll kept its lock'
+  [ -z "$(ls -A "$home/tmp")" ] || fail "the stopped poll left its temporary directory: $(ls -A "$home/tmp")"
+  cmp -s "$home/held/health.before" "$home/state/pr-health.json" || fail 'the stopped poll changed its fingerprint record'
+  pass 'a TERM stops a health poll mid-child and still releases its lock'
 }
 
 test_unknown_then_dirty_wakes_once() {
@@ -1262,7 +1288,8 @@ for test_name in test_any_failure_off_still_reports_only_required_checks \
   test_watcher_surfaces_one_wake test_failure_once_per_latest_commit_after_cleanup \
   test_all_owned_pr_reads_start_in_one_wave test_checks_on_later_pages \
   test_unsupported_provider_has_no_github_reads test_final_contributions_are_not_enrolled_again \
-  test_many_recorded_contributions_do_not_starve_a_new_branch_pr; do
+  test_many_recorded_contributions_do_not_starve_a_new_branch_pr \
+  test_term_stops_a_poll_blocked_in_a_child; do
   ( "$test_name" ) || failures=$((failures + 1))
 done
 [ "$failures" -eq 0 ] || fail "$failures PR health regressions"

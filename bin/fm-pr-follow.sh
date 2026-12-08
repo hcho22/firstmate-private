@@ -59,7 +59,11 @@ cleanup() {
   [ "$HELD" = 0 ] || fm_lock_release "$STATE/.pr-follows.lock" || true
 }
 trap cleanup EXIT
-trap 'exit 1' HUP INT TERM
+# HUP and TERM keep bash's native fatal-signal handling, which runs the EXIT
+# cleanup and then ends this script by that signal; a trap body is not reliable
+# for them (watcher_stop_signals in bin/fm-watch.sh owns why). INT keeps its
+# trap because bash ignores a direct SIGINT while a child runs.
+trap 'exit 1' INT
 
 surface_available() {
   local owner session

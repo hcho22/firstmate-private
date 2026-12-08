@@ -835,8 +835,11 @@ cleanup() {
 }
 
 trap cleanup EXIT
+# HUP and TERM keep bash's native fatal-signal handling, which runs cleanup
+# through the EXIT trap and then ends the drain by that signal; a trap body is
+# not reliable for them (watcher_stop_signals in bin/fm-watch.sh owns why). INT
+# keeps its trap because bash ignores a direct SIGINT while a child runs.
 trap 'exit 130' INT
-trap 'exit 143' TERM
 
 if [ -n "$ACK_THROUGH" ]; then
   fm_lock_acquire_wait "$FM_WAKE_QUEUE_LOCK"

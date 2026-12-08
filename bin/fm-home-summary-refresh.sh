@@ -89,7 +89,7 @@ if [ "$HOME_SUMMARY_MODE" != parent ]; then
   . "$SCRIPT_DIR/fm-wake-lib.sh"
 fi
 
-# shellcheck disable=SC2329 # Invoked by the signal and EXIT traps below.
+# shellcheck disable=SC2329 # Invoked by the EXIT trap below.
 home_summary_cleanup() {
   [ -z "$HOME_SUMMARY_TMP" ] || rm -f -- "$HOME_SUMMARY_TMP" 2>/dev/null || true
   [ -z "$HOME_SUMMARY_ERR_TMP" ] || rm -f -- "$HOME_SUMMARY_ERR_TMP" 2>/dev/null || true
@@ -111,9 +111,12 @@ home_summary_refresh_once() {
     return 1
   fi
   trap home_summary_cleanup EXIT
-  trap 'exit 129' HUP
+  # HUP and TERM keep bash's native fatal-signal handling, which runs the
+  # cleanup through the EXIT trap and then ends the refresh by that signal; a
+  # trap body is not reliable for them (watcher_stop_signals in bin/fm-watch.sh
+  # owns why). INT keeps its trap because bash ignores a direct SIGINT while a
+  # child runs.
   trap 'exit 130' INT
-  trap 'exit 143' TERM
   if [ "$HOME_SUMMARY_IF_IDLE" -eq 1 ]; then
     fm_lock_try_acquire "$REFRESH_LOCK" || return 0
   else

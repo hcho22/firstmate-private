@@ -77,8 +77,13 @@ SH
   chmod 0700 "$fakebin/ln"
 
   status=0
+  # The lock link runs in the background, where the bound's INT is ignored, so
+  # the watcher's EXIT cleanup joins the held ln before it releases the lock.
+  # The checkpoint's KILL backstop follows the INT by the cleanup lock bound (5s
+  # at least); a loaded host can spend that on the 3s ln plus the release, so
+  # widen it here, leaving the cleanup itself as the only path that passes.
   REAL_LN="$real_ln" PATH="$fakebin:$PATH" FM_HOME="$home" FM_POLL=1 \
-    FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 \
+    FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_WATCHER_CLEANUP_LOCK_BOUND=30 \
     "$CHECKPOINT" --seconds 1 >"$out" 2>"$err" || status=$?
   expect_code 124 "$status" "startup-timeout checkpoint exit"
   assert_contains "$(cat "$out")" "checkpoint: no actionable wake within 1s" \
@@ -172,6 +177,7 @@ test_non_gnu_timeout_falls_back_to_perl_before_escalating() {
 #!/usr/bin/env perl
 use strict;
 use warnings;
+BEGIN { exit 0 if ($ARGV[0] // '') eq '--warm' }
 $SIG{INT} = sub {
   open my $int_file, '>', "$ENV{FM_HOME}/int-received" or die "open INT marker: $!";
   close $int_file;
@@ -194,6 +200,10 @@ END {
 sleep 20;
 PL
   chmod +x "$home/root/bin/fm-watch-checkpoint.sh" "$home/root/bin/fm-watch.sh"
+  # A freshly written executable's first run on macOS can outlast the one-second
+  # bound, so the INT would land before the stub installs its handler; run it once
+  # now so the checkpoint starts a warm stub.
+  "$home/root/bin/fm-watch.sh" --warm
 
   status=0
   PATH="$fallback_bin" FM_HOME="$home" FM_POLL=1 FM_SIGNAL_GRACE=1 FM_WATCHER_CLEANUP_LOCK_BOUND=8 \
