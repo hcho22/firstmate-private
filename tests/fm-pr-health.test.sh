@@ -180,7 +180,10 @@ arm() {
 opt() { : > "$1/config/$2"; }
 
 pass_once() { # home -> the registered check's output
-  with_home "$1" bash "$1/state/pr-health.check.sh" || fail 'the PR health check failed'
+  # A pass stops its forge reads 5s before FM_CHECK_TIMEOUT and leaves them
+  # unsettled for the next pass, so on a loaded host the production 30s bound
+  # shifts which pass reads what; these passes pin a bound no case reaches.
+  with_home "$1" env FM_CHECK_TIMEOUT=120 bash "$1/state/pr-health.check.sh" || fail 'the PR health check failed'
 }
 
 expect_silent() { # home why

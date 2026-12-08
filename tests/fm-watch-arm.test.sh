@@ -1568,7 +1568,7 @@ start_owned_watcher() {  # <home> <state> <fakebin> <arm-out>
   local home=$1 state=$2 fakebin=$3 armout=$4 deadline
   PATH="$fakebin:$PATH" FM_HOME="$home" FM_STATE_OVERRIDE="$state" \
     FM_POLL=1 FM_SIGNAL_GRACE=0 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 \
-    FM_ARM_CONFIRM_TIMEOUT=2 "$WATCH_ARM" > "$armout" 2>&1 &
+    FM_ARM_CONFIRM_TIMEOUT="$REARM_CONFIRM_SECONDS" "$WATCH_ARM" > "$armout" 2>&1 &
   ARM_PID=$!
   deadline=$((SECONDS + 60))
   while [ "$SECONDS" -lt "$deadline" ]; do
@@ -1643,6 +1643,47 @@ test_watcher_exits_when_its_home_is_removed() {
     || fail "the exited watcher left its lock in place"
   rm -rf "$dir/removed-home"
   pass "watch-arm: a watcher exits when its home is removed"
+}
+
+# A state directory removed while a cycle is mid-work fails whichever step
+# touches it first, with that step's own reason. The watcher must still name the
+# removal: the held ln below removes the state directory and then fails, so the
+# cycle never reaches its own home-gone check before it exits.
+test_watcher_names_a_state_directory_removed_mid_cycle() {
+  local dir home state fakebin armout real_ln
+  dir=$(make_case state-dir-removed-mid-cycle)
+  home="$dir/home"
+  state="$dir/state"
+  fakebin="$dir/fakebin"
+  armout="$dir/arm.out"
+  mkdir -p "$home/data" "$fakebin"
+  real_ln=$(command -v ln)
+  cat > "$fakebin/ln" <<SH
+#!/bin/sh
+for last do :; done
+case "\$last" in
+  */.watcher-down.lock)
+    if [ -e "$dir/remove-now" ] && mkdir "$dir/removed" 2>/dev/null; then
+      /bin/mv "$state" "$dir/removed-state"
+      exit 1
+    fi ;;
+esac
+exec "$real_ln" "\$@"
+SH
+  chmod +x "$fakebin/ln"
+  start_owned_watcher "$home" "$state" "$fakebin" "$armout"
+
+  : > "$dir/remove-now"
+  wait_for_pid_gone "$WATCH_PID" 400 \
+    || { kill -TERM "$WATCH_PID" 2>/dev/null; fail "watcher pid $WATCH_PID outlived its deleted state directory"; }
+  wait_for_exit "$ARM_PID" 100 >/dev/null 2>&1 || true
+  [ -d "$dir/removed-state" ] || fail "the watcher exited before any cycle step reached the held ln: $(cat "$armout")"
+  grep -qF 'watcher: exiting - state directory' "$armout" \
+    || fail "watcher did not name a state directory removed mid-cycle: $(cat "$armout")"
+  [ "$(grep -c '^watcher: exiting - ' "$armout")" -eq 1 ] \
+    || fail "watcher named its exit more than once: $(cat "$armout")"
+  rm -rf "$dir/removed-state"
+  pass "watch-arm: a watcher names a state directory removed mid-cycle"
 }
 
 # An arm whose repository root is deleted mid-flight - the temporary root of a
@@ -1965,6 +2006,7 @@ test_arm_refuses_an_unusable_launch_confirm_window
 test_arm_refuses_a_disposable_validation_checkout
 test_watcher_exits_when_its_state_directory_is_removed
 test_watcher_exits_when_its_home_is_removed
+test_watcher_names_a_state_directory_removed_mid_cycle
 test_attached_arm_exits_when_its_root_is_removed
 test_reaper_stops_a_tracked_watcher
 test_attached_arm_still_fails_on_a_wake_it_did_not_deliver

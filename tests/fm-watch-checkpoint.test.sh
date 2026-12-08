@@ -77,8 +77,13 @@ SH
   chmod 0700 "$fakebin/ln"
 
   status=0
+  # The lock link runs in the background, where the bound's INT is ignored, so
+  # the watcher's EXIT cleanup joins the held ln before it releases the lock.
+  # The checkpoint's KILL backstop follows the INT by the cleanup lock bound (5s
+  # at least); a loaded host can spend that on the 3s ln plus the release, so
+  # widen it here, leaving the cleanup itself as the only path that passes.
   REAL_LN="$real_ln" PATH="$fakebin:$PATH" FM_HOME="$home" FM_POLL=1 \
-    FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 \
+    FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_WATCHER_CLEANUP_LOCK_BOUND=30 \
     "$CHECKPOINT" --seconds 1 >"$out" 2>"$err" || status=$?
   expect_code 124 "$status" "startup-timeout checkpoint exit"
   assert_contains "$(cat "$out")" "checkpoint: no actionable wake within 1s" \
