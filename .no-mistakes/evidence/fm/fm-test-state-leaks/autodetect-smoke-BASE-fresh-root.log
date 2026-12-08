@@ -1,0 +1,6 @@
+not ok - fm-spawn.sh did not succeed auto-detecting herdr
+--- stdout ---
+
+--- stderr ---
+error: could not resolve the shared Treehouse project lock for /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-backend-autodetect-smoke.hHqTtn/scratch-project
+exit=1
