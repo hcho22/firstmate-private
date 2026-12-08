@@ -94,12 +94,16 @@ guard_verdict() {  # <dir> -> "down" or "ok"
   esac
 }
 
-# Observe for <seconds>, recording the oldest beacon age seen and whether the
-# guard ever called the live watcher down. Starts only once a first beacon exists.
+# Observe until <stop-when...> succeeds, or for at most <bound-seconds>,
+# recording the oldest beacon age seen and whether the guard ever called the
+# live watcher down. Samples only once a first beacon exists. Each case stops on
+# what it must see rather than after a fixed window, because a loaded host
+# slows the watcher's start and every capture step.
 OBSERVED_MAX_AGE=0
 OBSERVED_DOWN=0
-observe() {  # <dir> <seconds>
+observe() {  # <dir> <bound-seconds> <stop-when...>
   local dir=$1 seconds=$2 beat end m age
+  shift 2
   beat="$dir/state/.last-watcher-beat"
   OBSERVED_MAX_AGE=0
   OBSERVED_DOWN=0
@@ -112,9 +116,24 @@ observe() {  # <dir> <seconds>
       [ "$age" -le "$OBSERVED_MAX_AGE" ] || OBSERVED_MAX_AGE=$age
       [ "$(guard_verdict "$dir")" != down ] || OBSERVED_DOWN=1
     fi
+    ! "$@" || return 0
     sleep 1
   done
   return 0
+}
+
+capture_count() {
+  cat "$CASE_DIR/captures" 2>/dev/null || echo 0
+}
+
+# The 15th capture is the next cycle's first, so every capture and checkpoint
+# of the first cycle has been observed.
+whole_cycle_observed() {
+  [ "$(capture_count)" -ge 15 ]
+}
+
+wedge_observed() {
+  [ "$OBSERVED_DOWN" -eq 1 ] && [ "$OBSERVED_MAX_AGE" -ge "$GRACE" ]
 }
 
 # One cycle spends windows x CAPTURE_SECONDS = 14s in its window loop, well past
@@ -122,10 +141,11 @@ observe() {  # <dir> <seconds>
 test_slow_cycle_keeps_beacon_fresh() {
   local captures
   start_case slow-cycle 14 ""
-  observe "$CASE_DIR" 20 || { stop_case; fail "the watcher exited during a slow cycle: $(cat "$CASE_DIR/watch.out")"; }
-  captures=$(cat "$CASE_DIR/captures" 2>/dev/null || echo 0)
+  observe "$CASE_DIR" 120 whole_cycle_observed \
+    || { stop_case; fail "the watcher exited during a slow cycle: $(cat "$CASE_DIR/watch.out")"; }
+  captures=$(capture_count)
   stop_case
-  [ "$captures" -ge 14 ] \
+  [ "$captures" -ge 15 ] \
     || fail "the observation never covered a whole slow cycle ($captures captures), so it proves nothing"
   [ "$OBSERVED_MAX_AGE" -lt "$GRACE" ] \
     || fail "the beacon aged ${OBSERVED_MAX_AGE}s (grace ${GRACE}s) while the watcher was progressing through a slow cycle"
@@ -138,7 +158,7 @@ test_slow_cycle_keeps_beacon_fresh() {
 # reached after it: the beacon must go stale and the guard must say so.
 test_wedged_step_still_reads_down() {
   start_case wedged-step 14 4
-  observe "$CASE_DIR" 18 || { stop_case; fail "the watcher exited before the wedge could be observed: $(cat "$CASE_DIR/watch.out")"; }
+  observe "$CASE_DIR" 120 wedge_observed || { stop_case; fail "the watcher exited before the wedge could be observed: $(cat "$CASE_DIR/watch.out")"; }
   kill -0 "$CASE_PID" 2>/dev/null || { stop_case; fail "the wedged watcher should still be alive"; }
   stop_case
   [ "$OBSERVED_MAX_AGE" -ge "$GRACE" ] \

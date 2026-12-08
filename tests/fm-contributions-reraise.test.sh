@@ -36,7 +36,10 @@ new_home() {
   printf '[]\n' > "$home/forge/threads.json"
   printf '[]\n' > "$home/forge/labels.json"
   printf '[]\n' > "$home/forge/events.json"
-  cat > "$home/fakebin/gh" <<'SH'
+  # A shared, warmed stub: the poll bounds every read at five seconds, and a
+  # newly written script's first run can wait that long behind other tests' new
+  # executables (fm_test_warm_stub).
+  fm_shared_stub "$home/fakebin" gh <<'SH'
 #!/usr/bin/env bash
 set -eu
 case "$*" in
@@ -70,7 +73,7 @@ case "$*" in
   *) printf 'unexpected gh fixture call: %s\n' "$*" >&2; exit 1 ;;
 esac
 SH
-  chmod +x "$home/fakebin/gh"
+  fm_test_warm_stub "$home/fakebin/gh"
   printf '%s\n' "$home"
 }
 

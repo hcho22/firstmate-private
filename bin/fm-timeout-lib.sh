@@ -156,6 +156,11 @@ fm_timeout_stdin_is_redirected() {
   [ ! -t 0 ] && ( exec 3<&0 ) 2>/dev/null
 }
 
+# True when stderr is open. A failure's own message goes to the closed fd.
+fm_timeout_stderr_is_open() {
+  ( exec 3>&2 )
+}
+
 # Background "$@" and keep a redirected stdin. A non-interactive bash assigns
 # /dev/null to an async command's stdin, then applies explicit redirections, so
 # 0<&3 restores the dup. The group redirection is undone when the group ends,
@@ -291,6 +296,7 @@ fm_run_timed() {  # <seconds> <command...>
       ;;
     perl)
       local saved_traps='' caller_trap signal runner_pid='' interrupted='' runner_rc monitor_was_on=0
+      local stderr_dup=2 runner_stderr=3
       # Bash 4.3+ drops inherited inactive trap strings on any trap change.
       # Older Bash retains them across a reset, so save only strings it clears.
       trap - KILL
@@ -307,9 +313,17 @@ $caller_trap"
       trap 'interrupted=INT; [ -z "$runner_pid" ] || kill -INT "$runner_pid" 2>/dev/null || true' INT
       trap 'interrupted=HUP; [ -z "$runner_pid" ] || kill -HUP "$runner_pid" 2>/dev/null || true' HUP
       trap 'interrupted=TERM; [ -z "$runner_pid" ] || kill -TERM "$runner_pid" 2>/dev/null || true' TERM
+      # Under set -m, bash 3.2 on macOS can print a harmless "child setpgid ...
+      # Operation not permitted" race from a forked child before the command's
+      # own redirections apply, which would land in the caller's captured
+      # stderr as if the command had said it. The group sends the fork's stderr
+      # to /dev/null and hands the runner the caller's on fd 3, as
+      # fm_timeout_background does for stdin. A closed stderr stays closed. The
+      # probe forks, so it runs before set -m.
+      fm_timeout_stderr_is_open || { stderr_dup=-; runner_stderr=-; }
       case $- in *m*) monitor_was_on=1 ;; esac
       set -m
-      perl -MPOSIX=WNOHANG,setpgid -MTime::HiRes=clock_gettime,CLOCK_MONOTONIC -e '
+      { perl -MPOSIX=WNOHANG,setpgid -MTime::HiRes=clock_gettime,CLOCK_MONOTONIC -e '
         my ($bound, $group) = (shift, shift);
         delete $ENV{FM_TIMEOUT_GROUP_FILE};
         my ($signal, $kill_at, $result) = (0, 0, 0);
@@ -350,7 +364,7 @@ $caller_trap"
           }
           select undef, undef, undef, 0.02;
         }
-      ' -- "$seconds" "${FM_TIMEOUT_GROUP_FILE:-}" "$@" <&0 &
+      ' -- "$seconds" "${FM_TIMEOUT_GROUP_FILE:-}" "$@" <&0 2>&"$runner_stderr" 3>&- & } 3>&"$stderr_dup" 2>/dev/null
       runner_pid=$!
       [ "$monitor_was_on" -eq 1 ] || set +m
       [ -z "$interrupted" ] || kill -"$interrupted" "$runner_pid" 2>/dev/null || true
