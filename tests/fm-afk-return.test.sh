@@ -330,7 +330,8 @@ test_term_stops_a_launch_blocked_in_a_child() {
   mkdir -p "$dir/home/state" "$dir/home/data" "$dir/home/config" "$dir/fakebin"
   holder=$(fm_test_foreign_lock_holder "$dir/home/state/.afk-launch.lock") \
     || fail "launch-term: could not hold the launcher lock"
-  bash -c '. "$1"; fm_pid_identity "$2"' _ "$ROOT/bin/fm-wake-lib.sh" "$holder" \
+  FM_HOME="$dir/home" FM_STATE_OVERRIDE="$dir/home/state" \
+    bash -c '. "$1"; fm_pid_identity "$2"' _ "$ROOT/bin/fm-wake-lib.sh" "$holder" \
     > "$dir/home/state/.afk-launch.lock/pid-identity" \
     || fail "launch-term: could not record the holder's identity"
   fm_test_hold_child "$dir/fakebin" sleep /bin/sleep "$dir" 0.05
