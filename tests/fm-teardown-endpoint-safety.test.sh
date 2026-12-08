@@ -210,7 +210,7 @@ test_control_lock_contention_refuses_before_mutation() {
   lock="$dir/home/state/.control-$id.lock"
   (
     # shellcheck source=/dev/null
-    . "$ROOT/bin/fm-wake-lib.sh"
+    FM_STATE_OVERRIDE="$dir/home/state" . "$ROOT/bin/fm-wake-lib.sh"
     fm_lock_try_acquire "$lock" || exit 1
     deadline=$((SECONDS + 600))
     while [ -d "$dir" ] && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.1; done
@@ -256,7 +256,7 @@ test_non_pool_teardown_ignores_task_set_lock() {
   ready="$dir/task-set-lock-ready"
   (
     # shellcheck source=/dev/null
-    . "$ROOT/bin/fm-wake-lib.sh"
+    FM_STATE_OVERRIDE="$dir/home/state" . "$ROOT/bin/fm-wake-lib.sh"
     fm_lock_try_acquire "$lock" || exit 1
     trap 'fm_lock_release "$lock"' EXIT
     : > "$ready"
@@ -293,7 +293,7 @@ test_metadata_lock_serializes_destructive_cleanup() {
   release="$dir/meta-lock-release"
   (
     # shellcheck source=/dev/null
-    . "$ROOT/bin/fm-wake-lib.sh"
+    FM_STATE_OVERRIDE="$dir/home/state" . "$ROOT/bin/fm-wake-lib.sh"
     fm_lock_try_acquire "$lock" || exit 1
     trap 'fm_lock_release "$lock"' EXIT
     : > "$ready"

@@ -37,8 +37,10 @@ set -u
 . "$ROOT/bin/fm-pending-reply-lib.sh"
 # shellcheck source=bin/fm-marker-lib.sh
 . "$ROOT/bin/fm-marker-lib.sh"
+# The library resolves a home as it loads and creates its state directory; this
+# suite's own shell is no home, so it loads against a scratch one.
 # shellcheck source=bin/fm-task-inbox-lib.sh
-. "$ROOT/bin/fm-task-inbox-lib.sh"
+FM_STATE_OVERRIDE="$FM_TEST_TMPDIR/suite-home/state" . "$ROOT/bin/fm-task-inbox-lib.sh"
 
 SEND="$ROOT/bin/fm-send.sh"
 DRAIN="$ROOT/bin/fm-wake-drain.sh"

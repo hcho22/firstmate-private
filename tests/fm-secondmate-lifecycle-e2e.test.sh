@@ -149,7 +149,7 @@ other-session:fm-design" \
   # constant doorbell, routed through this home's authoritative meta window.
   local record="$HOME_DIR/state/design.inbox/001.msg" body
   assert_present "$record" "send did not enqueue the secondmate request"
-  body=$(bash -c '. "$1"; fm_task_inbox_body "$2"' _ "$ROOT/bin/fm-task-inbox-lib.sh" "$record")
+  body=$(fm_test_inbox_body "$record")
   assert_contains "$body" '[fm-from-firstmate]' "the inbox request was not marked as from-firstmate"
   assert_contains "$body" 'route this work' "the original request text did not survive the marker"
   assert_grep 'send-keys -t firstmate:fm-design -l : Firstmate instruction waiting:' "$LOG" "send did not ring the window recorded in this home's meta"

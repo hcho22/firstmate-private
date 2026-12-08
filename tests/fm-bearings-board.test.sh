@@ -807,9 +807,9 @@ write_merge_click() {  # <result-file> <card-json>
 }
 
 # The head a captured click carries for <key>, read the way the board-wake
-# handler reads it.
-click_head() {  # <result-file> <key>
-  "$ROOT/bin/fm-procevent-lavish.sh" heads "$1" | awk -F '\t' -v key="$2" '$1 == key { print $2 }'
+# handler reads it, from the home the result file was captured in.
+click_head() {  # <home>/<result-file> <key>
+  FM_HOME="${1%/*}" "$ROOT/bin/fm-procevent-lavish.sh" heads "$1" | awk -F '\t' -v key="$2" '$1 == key { print $2 }'
 }
 
 # A "Merge now" click is the captain's merge word for the head its card shows.

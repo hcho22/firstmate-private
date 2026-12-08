@@ -192,12 +192,12 @@ inbox_text() {  # <state-dir> <task-id>
   local rec
   for rec in "$1/$2.inbox"/*.msg; do
     [ -f "$rec" ] || continue
-    bash -c '. "$1"; fm_task_inbox_body "$2"' _ "$ROOT/bin/fm-task-inbox-lib.sh" "$rec"
+    fm_test_inbox_body "$rec"
   done
 }
 
-hold_lock_until_released() {  # <lock> <ready> <release>
-  bash -c '
+hold_lock_until_released() {  # <state>/<lock> <ready> <release>
+  FM_STATE_OVERRIDE="${1%/*}" bash -c '
     . "$1"
     fm_lock_acquire_wait "$2"
     : > "$3"
@@ -356,7 +356,7 @@ test_the_ask_never_arms_a_reply_expectation_or_a_re_ring() {
 
   # The record stays unhandled. With the ladder's grace elapsed, an ordinary
   # steer in that position is due for a re-ring; this one must stay invisible.
-  ladder=$(FM_TASK_INBOX_GRACE_SECS=0 bash -c '. "$1"; fm_task_inbox_due_action "$2" "$3"' _ \
+  ladder=$(FM_TASK_INBOX_GRACE_SECS=0 FM_STATE_OVERRIDE="$home/state" bash -c '. "$1"; fm_task_inbox_due_action "$2" "$3"' _ \
     "$ROOT/bin/fm-task-inbox-lib.sh" "$home/state" mate 2>&1 || true)
   [ "$ladder" = quiet ] \
     || fail "the unacknowledged reconcile record entered the re-ring ladder: $ladder"
@@ -370,7 +370,7 @@ test_the_ask_never_arms_a_reply_expectation_or_a_re_ring() {
     FM_FAKE_TMUX_CAPTURE="$TMP_ROOT/fireforget-fake/pane.txt" \
     "$ROOT/bin/fm-send.sh" mate "an ordinary steer that does expect handling" >/dev/null 2>&1 \
     || fail "the control steer could not be recorded"
-  ladder=$(FM_TASK_INBOX_GRACE_SECS=0 bash -c '. "$1"; fm_task_inbox_due_action "$2" "$3"' _ \
+  ladder=$(FM_TASK_INBOX_GRACE_SECS=0 FM_STATE_OVERRIDE="$home/state" bash -c '. "$1"; fm_task_inbox_due_action "$2" "$3"' _ \
     "$ROOT/bin/fm-task-inbox-lib.sh" "$home/state" mate 2>&1 || true)
   case "$ladder" in
     ring\ *) ;;
@@ -570,7 +570,7 @@ SH
 
   (
     # shellcheck source=/dev/null
-    . "$ROOT/bin/fm-wake-lib.sh"
+    FM_STATE_OVERRIDE="$home/state" . "$ROOT/bin/fm-wake-lib.sh"
     fm_lock_acquire_wait "$home/state/.control-mate.lock"
     fm_lock_acquire_wait "$home/state/.meta-mate.lock"
     rm -rf "$home/state/mate.inbox"
@@ -697,7 +697,7 @@ SH
   done
 
   # shellcheck source=/dev/null
-  . "$ROOT/bin/fm-wake-lib.sh"
+  FM_STATE_OVERRIDE="$home/state" . "$ROOT/bin/fm-wake-lib.sh"
   fm_lock_acquire_wait "$home/state/.control-remote-send-race-mate.lock"
   fm_lock_acquire_wait "$home/state/.meta-remote-send-race-mate.lock"
   sed 's/^remote_host=.*/remote_host=new-host/' \

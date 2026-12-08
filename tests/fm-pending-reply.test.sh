@@ -139,7 +139,7 @@ latest_record_body() {  # <home> <task>
   local rec
   rec=$(find "$1/state/$2.inbox" -maxdepth 1 -name '*.msg' 2>/dev/null | sort | tail -1)
   [ -n "$rec" ] || return 1
-  bash -c '. "$1"; fm_task_inbox_body "$2"' _ "$ROOT/bin/fm-task-inbox-lib.sh" "$rec"
+  fm_test_inbox_body "$rec"
 }
 
 # --- tests ------------------------------------------------------------------
@@ -1534,7 +1534,7 @@ test_tick_leaves_settled_records_alone() {
 
   # A live foreign process holds one settled record's per-record lock.
   lib="$ROOT/bin/fm-wake-lib.sh"
-  bash -c '. "$1"; fm_lock_acquire_wait "$2" && : > "$3"; exec sleep 300' _ \
+  FM_STATE_OVERRIDE="$state" bash -c '. "$1"; fm_lock_acquire_wait "$2" && : > "$3"; exec sleep 300' _ \
     "$lib" "$state/.pending-reply-00005e7700000000.lock" "$home/held" &
   # The background PID is captured immediately in this shell.
   # shellcheck disable=SC2031

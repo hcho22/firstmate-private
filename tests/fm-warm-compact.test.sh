@@ -11,6 +11,15 @@ set -u
 
 command -v jq >/dev/null 2>&1 || { printf 'skip: jq absent\n'; exit 0; }
 
+# The libraries resolve their home as they load, so the scratch home comes
+# first and the code root is never one.
+TMP_ROOT=$(fm_test_tmproot fm-warm-compact)
+CONFIG="$TMP_ROOT/config"
+STATE="$TMP_ROOT/state"
+FM_ROOT="$TMP_ROOT/root"
+FM_HOME="$TMP_ROOT/home"
+mkdir -p "$CONFIG" "$STATE" "$FM_ROOT" "$FM_HOME"
+
 # shellcheck source=bin/fm-wake-lib.sh
 . "$ROOT/bin/fm-wake-lib.sh"
 # shellcheck source=bin/fm-timeout-lib.sh
@@ -19,13 +28,6 @@ command -v jq >/dev/null 2>&1 || { printf 'skip: jq absent\n'; exit 0; }
 . "$ROOT/bin/fm-supervision-engine-lib.sh"
 # shellcheck source=bin/fm-warm-compact-lib.sh
 . "$ROOT/bin/fm-warm-compact-lib.sh"
-
-TMP_ROOT=$(fm_test_tmproot fm-warm-compact)
-CONFIG="$TMP_ROOT/config"
-STATE="$TMP_ROOT/state"
-FM_ROOT="$TMP_ROOT/root"
-FM_HOME="$TMP_ROOT/home"
-mkdir -p "$CONFIG" "$STATE" "$FM_ROOT" "$FM_HOME"
 
 CALLS="$TMP_ROOT/calls"
 BUSY=idle

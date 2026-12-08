@@ -2067,7 +2067,7 @@ test_pending_skips_concurrent_retirement() {
 
   seed_commitment "$home" pf-race-other req-race-other discord main work-race-other
 
-  FM_RACE_HOME="$home" FM_RACE_ROOT="$ROOT" bash -c '
+  FM_HOME="$home" FM_RACE_HOME="$home" FM_RACE_ROOT="$ROOT" bash -c '
     . "$FM_RACE_ROOT/bin/fm-public-followup-lib.sh"
     fm_pf_registry_lock_acquire "$FM_RACE_HOME/state" pf-race || exit 1
     : > "$FM_RACE_HOME/lock-ready"

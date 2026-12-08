@@ -206,9 +206,9 @@ test_control_locked_done_recording_takes_metadata_lock() {
   (
     local holder deadline control lock
     make_case control-locked
+    local FM_HOME="$HOME_DIR" FM_STATE_OVERRIDE="$HOME_DIR/state"
     # shellcheck source=bin/fm-wake-lib.sh
     . "$ROOT/bin/fm-wake-lib.sh"
-    local FM_HOME="$HOME_DIR" FM_STATE_OVERRIDE="$HOME_DIR/state"
     (
       local FM_HOME="$HOME_DIR" FM_STATE_OVERRIDE="$HOME_DIR/state"
       # shellcheck source=bin/fm-wake-lib.sh

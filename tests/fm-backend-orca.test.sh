@@ -792,7 +792,7 @@ test_peek_send_and_crew_state_route_through_orca_meta() {
     "crew-state should not read the stable Orca alias as a terminal handle"
   record="$state/$id.inbox/001.msg"
   [ -f "$record" ] || fail "send did not enqueue through the task inbox"
-  body=$(bash -c '. "$1"; fm_task_inbox_body "$2"' _ "$ROOT/bin/fm-task-inbox-lib.sh" "$record")
+  body=$(fm_test_inbox_body "$record")
   [ "$body" = "hello orca" ] || fail "Orca task inbox did not preserve the send body, got '$body'"
   assert_not_contains "$(cat "$LOG")" $'--text\x1fhello orca\x1f' \
     "send typed the payload instead of recording it"

@@ -18,6 +18,10 @@ set -u
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 TMP_ROOT=$(fm_test_tmproot fm-procevent-tests)
+# The code root is no home of this suite's: a call that names no home of its
+# own resolves to this scratch one.
+export FM_HOME="$TMP_ROOT/suite-home"
+mkdir -p "$FM_HOME/state"
 export FM_PROCEVENT_CLAIM_ROOT="$TMP_ROOT/claims"
 export LAVISH_AXI_STATE_DIR="$TMP_ROOT/lavish-state"
 mkdir -p "$LAVISH_AXI_STATE_DIR"
