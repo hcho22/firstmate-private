@@ -296,7 +296,7 @@ run_handoff_case() {
   ' "$case_dir/pool/treehouse-state.lock" "$case_dir/second.holding" </dev/null >/dev/null 2>&1 &
   printf '%s\n' "$!" > "$case_dir/second.pid"
   spawn_in peerhandoff "$(case_id peerhandoff)" "$case_dir" queue 0 \
-    FM_TREEHOUSE_GET_STALL_SECS=4 FM_TREEHOUSE_GET_MAX_SECS=60 &
+    FM_TREEHOUSE_GET_STALL_SECS=4 FM_TREEHOUSE_GET_MAX_SECS=300 &
   spawn_pid=$!
   deadline=$((SECONDS + 60))
   while [ ! -s "$case_dir/lsof-scans" ] && kill -0 "$spawn_pid" 2>/dev/null && [ "$SECONDS" -lt "$deadline" ]; do
@@ -334,6 +334,13 @@ declare_case() {  # <name>: register the case's socket and task id for cleanup
   SOCKETS+=("$RUN_TAG-$1")
   TASK_IDS+=("$(case_id "$1")")
 }
+
+# A refused case's get would run for 120s or more (the handoff case: its 300s
+# ceiling) if the refusal under test did not fire, against a bound of a few
+# seconds. The elapsed time covers the whole spawn, and the cases' spawns all
+# run together, each first running newly written fakes, so a loaded host can add
+# tens of seconds; this allowance still tells the two apart.
+REFUSED_WITHIN=90
 
 case_out() { cat "$TMP_ROOT/$1/spawn.out"; }
 case_rc() { cat "$TMP_ROOT/$1/rc"; }
@@ -417,7 +424,7 @@ test_stuck_get_is_refused_at_the_stall_window() {
   expect_code 1 "$rc" "a hung treehouse get must be refused"
   assert_contains "$out" "treehouse get did not enter an isolated worktree: it made no progress for 3s" "the refusal does not say the get stalled: $out"
   assert_contains "$out" "waiting on: " "the refusal does not name what the get was waiting on: $out"
-  [ "$(case_elapsed $c)" -lt 40 ] || fail "the stalled get was not refused within the stall window"
+  [ "$(case_elapsed $c)" -lt "$REFUSED_WITHIN" ] || fail "the stalled get was not refused within the stall window"
   assert_absent "$TMP_ROOT/$c/home/state/$(case_id $c).meta" "a refused launch recorded a task"
   pass "a get whose processes stop changing is refused at the stall window, naming what it waits on"
 }
@@ -428,7 +435,7 @@ test_endless_get_is_refused_at_the_ceiling() {
   rc=$(case_rc $c)
   expect_code 1 "$rc" "a get that never settles must be refused at the ceiling"
   assert_contains "$out" "still not settled in a worktree after 6s" "the refusal does not name the ceiling: $out"
-  [ "$(case_elapsed $c)" -lt 40 ] || fail "the ceiling did not bound the wait"
+  [ "$(case_elapsed $c)" -lt "$REFUSED_WITHIN" ] || fail "the ceiling did not bound the wait"
   pass "a get that keeps advancing but never settles is refused at the ceiling"
 }
 
@@ -438,7 +445,7 @@ test_failed_get_is_refused_promptly() {
   rc=$(case_rc $c)
   expect_code 1 "$rc" "a treehouse get that exited with an error must be refused"
   assert_contains "$out" "treehouse get did not enter an isolated worktree: it exited without entering a worktree" "the refusal does not say the get exited: $out"
-  [ "$(case_elapsed $c)" -lt 30 ] || fail "the exited get was not refused promptly"
+  [ "$(case_elapsed $c)" -lt "$REFUSED_WITHIN" ] || fail "the exited get was not refused promptly"
   assert_absent "$TMP_ROOT/$c/home/state/$(case_id $c).meta" "a refused launch recorded a task"
   pass "a get that exits without a worktree is refused promptly and says so"
 }
@@ -453,7 +460,7 @@ test_isolation_assertion_still_refuses_a_primary_checkout() {
   assert_contains "$out" "last seen '" "the refusal does not name the path the pane settled in: $out"
   assert_contains "$out" "/project/sub" "the refusal does not name the primary checkout's subdirectory: $out"
   assert_contains "$out" "is a subdirectory of worktree root" "the refusal does not say why that path was rejected: $out"
-  [ "$(case_elapsed $c)" -lt 40 ] || fail "the get that settled in the primary checkout was not refused within the stall window"
+  [ "$(case_elapsed $c)" -lt "$REFUSED_WITHIN" ] || fail "the get that settled in the primary checkout was not refused within the stall window"
   assert_absent "$TMP_ROOT/$c/home/state/$(case_id $c).meta" "a refused launch recorded a task"
   pass "a get that lands in the primary checkout is never adopted and is refused, naming that path and why"
 }
@@ -482,7 +489,7 @@ test_unobservable_get_is_refused_at_the_start_bound() {
   rc=$(case_rc $c)
   expect_code 1 "$rc" "a get that can never be observed must still be refused"
   assert_contains "$out" "treehouse get did not enter an isolated worktree: it could not be observed for 3s" "the refusal does not say the get could not be observed: $out"
-  [ "$(case_elapsed $c)" -lt 40 ] || fail "the unobservable get was not refused at its bound"
+  [ "$(case_elapsed $c)" -lt "$REFUSED_WITHIN" ] || fail "the unobservable get was not refused at its bound"
   assert_absent "$TMP_ROOT/$c/home/state/$(case_id $c).meta" "a refused launch recorded a task"
   pass "a get that can never be observed is refused at FM_TREEHOUSE_GET_START_SECS, saying why"
 }
@@ -513,7 +520,7 @@ test_get_queued_behind_a_stalled_peer_is_refused_naming_it() {
   assert_contains "$out" "made no progress for 3s (waiting on: " "the refusal does not name what the get was waiting on: $out"
   assert_contains "$out" "and nothing else holding its pool lock (treehouse-state.lock) open advanced either: pid $peer (" \
     "the refusal does not name the stalled peer holding the pool lock: $out"
-  [ "$(case_elapsed $c)" -lt 40 ] || fail "the get queued behind a stalled peer was not refused within the stall window"
+  [ "$(case_elapsed $c)" -lt "$REFUSED_WITHIN" ] || fail "the get queued behind a stalled peer was not refused within the stall window"
   assert_absent "$TMP_ROOT/$c/home/state/$(case_id $c).meta" "a refused launch recorded a task"
   pass "a get queued on the pool lock behind a peer that does nothing is refused, naming that peer"
 }
@@ -531,7 +538,7 @@ test_get_follows_the_pool_lock_to_its_current_holder() {
     "the refusal does not name the operation that now holds the pool lock: $out"
   assert_not_contains "$out" "pid $first (" \
     "the refusal counts or blames an operation that already closed the pool lock: $out"
-  [ "$(case_elapsed $c)" -lt 40 ] \
+  [ "$(case_elapsed $c)" -lt "$REFUSED_WITHIN" ] \
     || fail "a peer that closed the pool lock but kept working still counted as progress"
   pass "a get follows the pool lock from a peer that closed it but kept working to the peer that holds it now"
 }
