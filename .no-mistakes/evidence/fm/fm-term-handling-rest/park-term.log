@@ -1,0 +1,4 @@
+1..1
+ok - a TERM stops a merge-time cleanup waiting on the lane lock without waiting on its child
+FM_TEST_COMPLETE
+rc=0

@@ -1,0 +1,3 @@
+/Users/hcho/.no-mistakes/worktrees/5e4a80ba0eae/01M99ZF4A5QA4XSWDDXHW928JG/tests/lib.sh: line 1337:  8891 Terminated: 15          TMPDIR="$home/tmp" with_home "$home" fm_test_pid_exec "$home/held/pid" "$ROOT/bin/fm-pr-health.sh" poll > "$home/poll.out" 2>&1
+ok - a TERM stops a health poll mid-child and still releases its lock
+rc=0

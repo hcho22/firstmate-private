@@ -1,0 +1,5 @@
+/tmp/fmtree-head/tests/lib.sh: line 1365: 79209 Hangup: 1               in_case_env "$case_dir" fm_test_pid_exec "$case_dir/pid" "$ROOT/bin/fm-approved-head.sh" record task-x1 "$url" "$head" > "$case_dir/record.out" 2>&1
+ok - a TERM stops an approved-head record waiting on the task lock without waiting on its child
+/tmp/fmtree-head/tests/lib.sh: line 1337: 79797 Hangup: 1               in_case_env "$case_dir" fm_test_pid_exec "$case_dir/pid" "$ROOT/bin/fm-pr-check.sh" task-x1 "$url" > "$case_dir/pr-check.out" 2>&1
+ok - a TERM stops a PR registration waiting on the task lock without waiting on its child
+rc=0

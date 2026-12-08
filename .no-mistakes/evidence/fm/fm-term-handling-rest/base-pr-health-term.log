@@ -1,0 +1,2 @@
+not ok - term blocked health poll: it did not stop within 60s of TERM while it waited on a child
+rc=1

@@ -1,0 +1,5 @@
+/Users/hcho/.no-mistakes/worktrees/5e4a80ba0eae/01M99ZF4A5QA4XSWDDXHW928JG/tests/wake-helpers.sh: line 358:  9005 Terminated: 15          PATH="$fakebin:$PATH" FM_STATE_OVERRIDE="$state" FM_TEST_BLOCK_GRANT="$dir/block-grant" FM_TEST_GRANT_BLOCKED="$dir/grant-blocked" bash "$GRANT" activate "$$" term-blocked > "$dir/grant.out" 2>&1
+ok - branch grant: a TERM stops a grant without waiting on the child it is running, and its cleanup still runs
+/Users/hcho/.no-mistakes/worktrees/5e4a80ba0eae/01M99ZF4A5QA4XSWDDXHW928JG/tests/lib.sh: line 1365: 10177 Terminated: 15          PATH="$dir/fakebin:$PATH" FM_STATE_OVERRIDE="$state" fm_test_pid_exec "$dir/pid" bash "$DRAIN" --ack-through 0 --recovery-generation term-blocked > "$dir/drain.out" 2>&1
+ok - wake drain: a TERM stops an acknowledgement waiting on the queue lock without waiting on its child
+rc=0

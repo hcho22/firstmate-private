@@ -1,0 +1,3 @@
+/tmp/fmtree-head/tests/lib.sh: line 1337: 79233 Hangup: 1               FM_TEST_EXEC_PARK=1 run_park "$w" land lane > "$w/land.out" 2>&1
+ok - a TERM stops a merge-time cleanup waiting on the lane lock without waiting on its child
+rc=0

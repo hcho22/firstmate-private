@@ -1,0 +1,3 @@
+/tmp/fmtree-head/tests/lib.sh: line 1337: 79031 Hangup: 1               TMPDIR="$home/tmp" with_home "$home" fm_test_pid_exec "$home/held/pid" "$ROOT/bin/fm-pr-health.sh" poll > "$home/poll.out" 2>&1
+ok - a TERM stops a health poll mid-child and still releases its lock
+rc=0

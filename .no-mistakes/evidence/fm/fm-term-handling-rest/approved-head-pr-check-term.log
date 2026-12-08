@@ -1,0 +1,5 @@
+1..2
+ok - a TERM stops an approved-head record waiting on the task lock without waiting on its child
+ok - a TERM stops a PR registration waiting on the task lock without waiting on its child
+FM_TEST_COMPLETE
+rc=0

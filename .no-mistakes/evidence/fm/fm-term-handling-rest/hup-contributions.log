@@ -1,0 +1,3 @@
+/tmp/fmtree-head/tests/lib.sh: line 1337: 79104 Hangup: 1               TMPDIR="$home/tmp" with_home "$home" fm_test_pid_exec "$home/held/pid" "$ROOT/bin/fm-contributions.sh" poll > "$home/poll.out" 2>&1
+ok - a TERM stops a contribution poll waiting on its lock without waiting on its child
+rc=0
