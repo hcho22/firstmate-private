@@ -52,7 +52,10 @@ assert_contains "$OUT" 'payload_bytes=11' 'the payload byte count is wrong'
 pass 'an appended line produces a delta with exact offsets, hashes, and payload'
 
 # An unchanged log closes the window with 75 and never runs the snapshot path:
-# one stat per sample is the whole per-poll cost.
+# one stat per sample is the whole per-poll cost. The reader times its window in
+# whole seconds, so a window of N lasts between N-1 and N seconds. A window of 4
+# leaves room for many 0.05-second polls even when a loaded host stretches the
+# first validating capture past a second, as a window of 2 did not.
 DELTA_SHIM="$TMP_ROOT/delta-shim"
 EXEC_LOG="$TMP_ROOT/delta-execs"
 mkdir -p "$DELTA_SHIM"
@@ -68,7 +71,7 @@ SH
 done
 : > "$EXEC_LOG"
 : > "$DELTA_HOME/$DELTA_LOG_REL"
-FM_TEST_EXEC_LOG="$EXEC_LOG" PATH="$DELTA_SHIM:/usr/bin:/bin" run_reader 0 "$EMPTY_SHA" 2 > /dev/null && \
+FM_TEST_EXEC_LOG="$EXEC_LOG" PATH="$DELTA_SHIM:/usr/bin:/bin" run_reader 0 "$EMPTY_SHA" 4 > /dev/null && \
   fail "an unchanged log did not exit 75" || RC=$?
 [ "${RC:-0}" -eq 75 ] || fail "an unchanged log closed its window with $RC instead of 75"
 perl_execs=$(grep -cx perl "$EXEC_LOG" || true)

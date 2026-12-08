@@ -2967,9 +2967,10 @@ test_wedge_guard_failures_fail_open() {
   local dir state fakebin out capture window key spec label body guard bound
   local working='state: working · source: run-step · ci running'
   window="test:fm-wedge"; key=$(watch_window_key "$window")
-  # Only the timeout case runs under the one-second guard bound. Every other
-  # case answers at once, and on a loaded host a one-second bound can stop its
-  # guard before the guard records that it was asked.
+  # Only the timeout case runs under a bound its guard outlasts, and that bound is
+  # the production default rather than one second: on a loaded host a
+  # one-second bound can stop a guard before the guard records that it was
+  # asked. Every other case answers at once under a generous bound.
   for spec in \
     'timeout|sleep 10' \
     'nonzero|printf "%s\n" "{\"status\":\"CRITICAL\",\"recommendation\":\"r\"}"; exit 3' \
@@ -2984,7 +2985,7 @@ test_wedge_guard_failures_fail_open() {
     guard=$(make_wedge_guard "$dir" "$label" "$body")
     arm_wedge_guards "$dir" "$guard"
     bound=30
-    [ "$label" != timeout ] || bound=1
+    [ "$label" != timeout ] || bound=5
     FM_WEDGE_GUARD_TIMEOUT_SECS=$bound wedge_threshold_round "$state" "$fakebin" "$out" "$capture" "$window" "$working" exit \
       || fail "a $label guard took the ladder away: $(cat "$out")"
     ack_stopped_cycle "$state" || fail "could not acknowledge the $label escalation"

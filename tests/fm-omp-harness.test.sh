@@ -839,8 +839,13 @@ const pi = {
 const mod = await import(pathToFileURL(process.env.EXT).href);
 mod.default(pi);
 await tool.execute();
-for (let i = 0; i < 60 && sent.length < 1; i += 1) await new Promise((r) => setTimeout(r, 100));
-const rows = readFileSync(process.env.FM_ARM_LOG, "utf8").trim().split("\n");
+// The follow-up lands as the first host closes, and the successor host starts
+// and confirms the handoff after it, so wait for the confirmation as well.
+const logRows = () => { try { return readFileSync(process.env.FM_ARM_LOG, "utf8").trim().split("\n"); } catch { return []; } };
+for (let i = 0; i < 600 && (sent.length < 1 || !logRows().some((row) => row.startsWith("confirmed "))); i += 1) {
+  await new Promise((r) => setTimeout(r, 100));
+}
+const rows = logRows();
 if (rows.some((row) => row.startsWith("plain-arm="))) throw new Error(`an opted-in home ran the plain arm: ${rows.join(" | ")}`);
 const hosts = rows.filter((row) => row.startsWith("host="));
 if (hosts.length !== 2) throw new Error(`expected the host and one successor host, got: ${rows.join(" | ")}`);
