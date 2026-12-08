@@ -50,8 +50,11 @@ case "$GENERATION" in ''|*[!0-9]*) die "generation must be a positive integer" ;
 REMOTE=$(secondmate_registry_field "$DATA/secondmates.md" "$ID" remote 2>/dev/null || true)
 [ "$REMOTE" = 1 ] || die "secondmate $ID is not a remote route"
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/fm-remote-inherit-push.XXXXXX") || die "cannot create inheritance staging directory"
+# HUP and TERM keep bash's native fatal-signal handling, which runs the EXIT
+# cleanup and then ends the push by that signal; a trap body is not reliable for
+# them (watcher_stop_signals in bin/fm-watch.sh owns why). INT keeps its trap
+# because bash ignores a direct SIGINT while a child runs.
 trap 'rm -rf -- "$TMP"' EXIT
-trap 'exit 143' TERM
 trap 'exit 130' INT
 EMPTY="$TMP/empty"
 : > "$EMPTY"

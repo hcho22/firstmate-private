@@ -51,6 +51,15 @@ if [ -n "${FM_FIXTURE_BLOCK:-}" ] && [ "${args[1]}" = generation ]; then
   done
   [ -f "$FM_FIXTURE_BLOCK.release" ] || exit 95
 fi
+# A held put never applies: it waits for its release and then fails.
+if [ -n "${FM_FIXTURE_BLOCK_PUT:-}" ] && [ "${args[1]}" = put ]; then
+  touch "$FM_FIXTURE_BLOCK_PUT.entered"
+  deadline=$((SECONDS + 120))
+  while [ ! -f "$FM_FIXTURE_BLOCK_PUT.release" ] && [ "$SECONDS" -lt "$deadline" ]; do
+    sleep 0.05
+  done
+  exit 95
+fi
 exec env FM_HOME="$receiver" FM_INHERITABLE_CONFIG=crew-harness bash "$root/bin/${args[0]}" "${args[@]:1}"
 SH
 chmod +x "$TMP_ROOT/fake-ssh"
@@ -142,6 +151,35 @@ read -r committed < "$RECORD"
 [ "$(cat "$COUNTER")" = "$committed" ] || fail 'racing sender and receiver counters diverged'
 cmp -s "$PARENT/config/crew-harness" "$REMOTE_HOME/config/crew-harness" || fail 'racing push changed the payload'
 pass 'racing pushes commit increasing generations through the shared sender transaction'
+
+# A stopper TERMs a push once and waits, so a push must stop while it waits on
+# its sends rather than after its current child, and remove its staging; a TERM
+# trap body promised neither (the stop-signal comment in
+# bin/fm-remote-inherit-push.sh). The send is held unapplied and the scheduler's
+# pause is held past the exit wait.
+HOLD_DIR="$TMP_ROOT/push-term"
+mkdir -p "$HOLD_DIR/fakebin" "$HOLD_DIR/tmp"
+cp "$PARENT/config/crew-harness" "$HOLD_DIR/payload.before"
+printf 'held push payload\n' > "$PARENT/config/crew-harness"
+fm_test_hold_child "$HOLD_DIR/fakebin" sleep /bin/sleep "$HOLD_DIR" 0.05
+push_lock=$(fm_remote_inherit_transaction_lock_path "$PARENT/state" fixture)
+fm_lock_acquire_wait "$push_lock" || fail 'push-term: could not take the sender transaction'
+push_generation=$(fm_remote_inherit_generation_next "$PARENT/state" fixture) \
+  || fail 'push-term: could not allocate a generation'
+FM_HOME="$PARENT" FM_ROOT_OVERRIDE="$ROOT" FM_INHERITABLE_CONFIG=crew-harness \
+  FM_FIXTURE_SENDER_LOCK="$push_lock" FM_SSH_BIN="$TMP_ROOT/fake-ssh" \
+  FM_FIXTURE_BLOCK_PUT="$HOLD_DIR/put" TMPDIR="$HOLD_DIR/tmp" PATH="$HOLD_DIR/fakebin:$PATH" \
+  fm_test_pid_exec "$HOLD_DIR/pid" bash "$ROOT/bin/fm-remote-inherit-push.sh" fixture "$push_generation" \
+  > "$HOLD_DIR/out" 2>&1 &
+push_pid=$!
+fm_test_term_mid_child "$push_pid" "$HOLD_DIR" 'push-term'
+: > "$HOLD_DIR/put.release"
+fm_lock_release "$push_lock"
+expect_code 143 "$FM_TEST_TERM_RC" 'push-term: a TERMed push must exit 143'
+[ -f "$HOLD_DIR/put.entered" ] || fail 'push-term: the push never reached its send'
+[ -z "$(ls -A "$HOLD_DIR/tmp")" ] || fail "push-term: the stopped push left its staging: $(ls -A "$HOLD_DIR/tmp")"
+cp "$HOLD_DIR/payload.before" "$PARENT/config/crew-harness"
+pass 'a TERM stops a push waiting on its sends without waiting on its child, and removes its staging'
 
 cp "$RECORD" "$TMP_ROOT/record-good"
 cp "$REMOTE_HOME/config/crew-harness" "$TMP_ROOT/payload-good"

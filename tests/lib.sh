@@ -1367,12 +1367,16 @@ fm_test_foreign_lock_holder() {
   printf '%s\n' "$holder"
 }
 
-# fm_test_term_mid_child <pid> <dir> <what>: waits for the backgrounded <pid> to
-# block in the child fm_test_hold_child holds, TERMs it, and fails unless it
-# exits within 60 seconds while that child still runs. Sets FM_TEST_TERM_RC to
-# its exit status and then stops the held child.
+# fm_test_term_mid_child <pid> <dir> <what> [stops-child]: waits for the
+# backgrounded <pid> to block in the child fm_test_hold_child holds, TERMs the
+# process recorded in <dir>/pid (the one whose child is held: <pid> itself, or a
+# script <pid> runs under a stand-in parent such as a fake harness that exits
+# with its status), and fails unless <pid> exits within 60 seconds while that
+# child still runs. With stops-child the script's own cleanup must instead have
+# stopped the held child by the time it exits. Sets FM_TEST_TERM_RC to its exit
+# status and then stops the held child.
 fm_test_term_mid_child() {
-  local pid=$1 dir=$2 what=$3 blocked deadline
+  local pid=$1 dir=$2 what=$3 mode=${4:-} blocked deadline
   FM_TEST_TERM_RC=
   deadline=$((SECONDS + 60))
   while [ ! -s "$dir/child" ] && kill -0 "$pid" 2>/dev/null && [ "$SECONDS" -lt "$deadline" ]; do
@@ -1384,7 +1388,7 @@ fm_test_term_mid_child() {
     fail "$what: it never waited on its held child"
   fi
   blocked=$(cat "$dir/child")
-  kill -TERM "$pid"
+  kill -TERM "$(cat "$dir/pid")"
   deadline=$((SECONDS + 60))
   while [ "$SECONDS" -lt "$deadline" ]; do
     case "$(ps -p "$pid" -o stat= 2>/dev/null || true)" in ''|Z*) break ;; esac
@@ -1400,6 +1404,13 @@ fm_test_term_mid_child() {
   esac
   # shellcheck disable=SC2034  # read by the callers in the sourcing test files
   if wait "$pid"; then FM_TEST_TERM_RC=0; else FM_TEST_TERM_RC=$?; fi
+  if [ "$mode" = stops-child ]; then
+    if kill -0 "$blocked" 2>/dev/null; then
+      kill -TERM "$blocked" 2>/dev/null || true
+      fail "$what: it exited without stopping its held child"
+    fi
+    return 0
+  fi
   if ! kill -0 "$blocked" 2>/dev/null; then
     fail "$what: it stopped only after its held child returned"
   fi

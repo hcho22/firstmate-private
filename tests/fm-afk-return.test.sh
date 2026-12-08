@@ -319,6 +319,32 @@ test_away_reentry_refuses_pending_return_gate() {
   pass "away-mode re-entry fails closed while the prior return catch-up is pending"
 }
 
+# A stopper TERMs a script once and waits, so a launch waiting for the launcher
+# lock must stop inside that wait rather than after its current child, and must
+# leave a lock it does not own alone; a TERM trap body promised neither (the
+# stop-signal comment in bin/fm-afk-launch.sh). The lock-poll sleep is held past
+# the exit wait.
+test_term_stops_a_launch_blocked_in_a_child() {
+  local dir holder pid
+  dir="$TMP_ROOT/launch-term"
+  mkdir -p "$dir/home/state" "$dir/home/data" "$dir/home/config" "$dir/fakebin"
+  holder=$(fm_test_foreign_lock_holder "$dir/home/state/.afk-launch.lock") \
+    || fail "launch-term: could not hold the launcher lock"
+  bash -c '. "$1"; fm_pid_identity "$2"' _ "$ROOT/bin/fm-wake-lib.sh" "$holder" \
+    > "$dir/home/state/.afk-launch.lock/pid-identity" \
+    || fail "launch-term: could not record the holder's identity"
+  fm_test_hold_child "$dir/fakebin" sleep /bin/sleep "$dir" 0.05
+  PATH="$dir/fakebin:$PATH" FM_HOME="$dir/home" FM_STATE_OVERRIDE="$dir/home/state" \
+    fm_test_pid_exec "$dir/pid" "$ROOT/bin/fm-afk-launch.sh" stop > "$dir/launch.out" 2>&1 &
+  pid=$!
+  fm_test_term_mid_child "$pid" "$dir" "launch-term"
+  expect_code 143 "$FM_TEST_TERM_RC" "launch-term: a TERMed launch must exit 143"
+  [ "$(cat "$dir/home/state/.afk-launch.lock/pid")" = "$holder" ] \
+    || fail "launch-term: the stopped launch disturbed the foreign launcher lock"
+  kill -TERM "$holder" 2>/dev/null || true
+  pass "a TERM stops a launch waiting on the launcher lock without waiting on its child"
+}
+
 test_return_is_mode_agnostic_for_quiet_mode() {
   # kunchenguid/firstmate#2356's /quiet off calls this exact script, unchanged
   # - it must behave identically whether state/.afk declares "away" or
@@ -1364,6 +1390,7 @@ test_explicit_reclassification_requires_durable_reason
 test_captain_decision_does_not_masquerade_as_firstmate_blocker
 test_evidence_publication_failure_preserves_wake_for_redrain
 test_away_reentry_refuses_pending_return_gate
+test_term_stops_a_launch_blocked_in_a_child
 test_return_is_mode_agnostic_for_quiet_mode
 test_check_retries_recorded_terminal_teardown
 test_unreadable_superseded_archive_keeps_return_gated

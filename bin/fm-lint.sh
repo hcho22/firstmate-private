@@ -1413,10 +1413,13 @@ fm_lint_cleanup() {
   done
   rm -rf "$TMP_ROOT"
 }
+# HUP and TERM keep bash's native fatal-signal handling, which runs
+# fm_lint_cleanup through the EXIT trap and then ends the run by that signal; a
+# trap body is not reliable for them (watcher_stop_signals in bin/fm-watch.sh
+# owns why). INT keeps its trap because bash ignores a direct SIGINT while a
+# child runs.
 trap fm_lint_cleanup EXIT
-trap 'exit 129' HUP
 trap 'exit 130' INT
-trap 'exit 143' TERM
 
 WEIGHTS="$TMP_ROOT/weights"
 OUTPUT_DIR="$TMP_ROOT/output"

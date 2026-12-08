@@ -1151,10 +1151,13 @@ authorize_guard_takeover() {
   local marker start
   [ "$AUTOMATIC" -eq 0 ] || return 0
   start=$(fm_remote_job_process_start "$$") || return 1
+  # HUP and TERM keep bash's native fatal-signal handling, which runs the
+  # revoke through the EXIT trap and then ends the doctor by that signal; a
+  # trap body is not reliable for them (watcher_stop_signals in bin/fm-watch.sh
+  # owns why). INT keeps its trap because bash ignores a direct SIGINT while a
+  # child runs.
   trap revoke_guard_takeover EXIT
-  trap 'exit 129' HUP
   trap 'exit 130' INT
-  trap 'exit 143' TERM
   marker=$(herdr_takeover_marker)
   if ! printf '%s\n%s\n' "$$" "$start" > "$marker.tmp.$$" 2>/dev/null || ! mv -f -- "$marker.tmp.$$" "$marker" 2>/dev/null; then
     rm -f -- "$marker.tmp.$$"

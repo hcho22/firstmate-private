@@ -73,7 +73,12 @@ FILES=$(gh api "$ENDPOINT/files?per_page=100" --paginate --jq '.[].filename') \
 
 EVIDENCE=$(mktemp "${TMPDIR:-/tmp}/fm-pr-reviewers.XXXXXX") \
   || die "could not create temporary evidence file"
-trap 'rm -f "$EVIDENCE"' EXIT INT TERM
+# HUP and TERM keep bash's native fatal-signal handling, which runs the EXIT
+# cleanup and then ends this script by that signal; a trap body is not reliable
+# for them (watcher_stop_signals in bin/fm-watch.sh owns why). INT keeps its
+# trap because bash ignores a direct SIGINT while a child runs.
+trap 'rm -f "$EVIDENCE"' EXIT
+trap 'exit 130' INT
 
 while IFS= read -r file; do
   ROWS=$(gh api --method GET "/repos/$PATH_PART/commits" \

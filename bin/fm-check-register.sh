@@ -32,7 +32,12 @@ fm_pr_regular_destination_on_device_or_absent "$TRUST" "$STATE_DEVICE" \
 HASH=$(fm_custom_check_sha256 "$CHECK") || { echo "error: custom check hash is unavailable" >&2; exit 1; }
 umask 077
 TMP=$(mktemp "$STATE/.fm-custom-check-trust.XXXXXX") || exit 1
-trap '[ -z "$TMP" ] || rm -f -- "$TMP"' EXIT HUP INT TERM
+# HUP and TERM keep bash's native fatal-signal handling, which runs the EXIT
+# cleanup and then ends this script by that signal; a trap body is not reliable
+# for them (watcher_stop_signals in bin/fm-watch.sh owns why). INT keeps its
+# trap because bash ignores a direct SIGINT while a child runs.
+trap '[ -z "$TMP" ] || rm -f -- "$TMP"' EXIT
+trap 'exit 130' INT
 printf '%s\n%s\n' fm-custom-check-v1 "$HASH" > "$TMP" || exit 1
 chmod 0600 "$TMP" || exit 1
 fm_pr_regular_destination_on_device_or_absent "$TRUST" "$STATE_DEVICE" || exit 1

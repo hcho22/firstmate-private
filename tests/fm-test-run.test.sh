@@ -2467,9 +2467,11 @@ run_worker_leak_case() {
 }
 
 # The runner starts each script as a background job, and a non-interactive
-# shell starts background jobs with INT and QUIT ignored. A script must still
-# be able to trap INT exactly as it can when run directly.
-test_script_can_trap_int_under_the_runner() {
+# shell starts background jobs with INT and QUIT ignored; a runner started under
+# nohup passes HUP on ignored too, and any parent can pass TERM on ignored. A
+# script must still be able to trap each stop signal, as the suites that stop
+# what they start rely on.
+test_script_can_trap_stop_signals_under_the_runner() {
   local tmp repo file rc=0
   tmp=$(fm_test_tmproot fm-test-run-script-int)
   repo="$tmp/repo"
@@ -2481,19 +2483,25 @@ test_script_can_trap_int_under_the_runner() {
   chmod +x "$repo/bin"/*.sh
   cp "$ROOT/tests/git-config-helpers.sh" "$repo/tests/"
   printf 'fixture\n' >"$repo/AGENTS.md"
-  cat >"$repo/tests/fm-int-trap-fixture.test.sh" <<'SH'
+  cat >"$repo/tests/fm-stop-trap-fixture.test.sh" <<'SH'
 #!/usr/bin/env bash
-trap 'echo "ok - the script trapped INT"; exit 0' INT
-kill -INT "$$"
-sleep 5
-echo "not ok - INT reached the script ignored"
-exit 1
+for sig in INT QUIT HUP TERM; do
+  caught=
+  trap 'caught=1' "$sig"
+  kill -"$sig" "$$"
+  deadline=$((SECONDS + 10))
+  while [ -z "$caught" ] && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.1; done
+  [ -n "$caught" ] || { echo "not ok - $sig reached the script ignored"; exit 1; }
+  echo "ok - the script trapped $sig"
+done
 SH
-  (cd "$repo" && bin/fm-test-run.sh --jobs 1 tests/fm-int-trap-fixture.test.sh) >"$tmp/out" 2>&1 || rc=$?
-  [ "$rc" -eq 0 ] || fail "a script that traps INT failed under the runner (rc=$rc): $(cat "$tmp/out")"
-  grep -Fq 'ok - the script trapped INT' "$tmp/out" || fail "the script's INT trap never ran: $(cat "$tmp/out")"
+  # The runner itself starts with HUP and TERM ignored, as under nohup.
+  (cd "$repo" && perl -e '$SIG{HUP} = $SIG{TERM} = "IGNORE"; exec @ARGV' \
+    bin/fm-test-run.sh --jobs 1 tests/fm-stop-trap-fixture.test.sh) >"$tmp/out" 2>&1 || rc=$?
+  [ "$rc" -eq 0 ] || fail "a script that traps the stop signals failed under the runner (rc=$rc): $(cat "$tmp/out")"
+  grep -Fq 'ok - the script trapped TERM' "$tmp/out" || fail "the script's stop-signal traps never all ran: $(cat "$tmp/out")"
   rm -rf "$tmp"
-  pass "a script run by the runner can trap INT as it can when run directly"
+  pass "a script run by the runner can trap INT, QUIT, HUP, and TERM whatever the runner inherited"
 }
 
 test_interrupted_run_leaves_no_remote_job_worker() {
@@ -3121,7 +3129,7 @@ fm_test_run_cases \
   test_concurrent_runs_are_ordered_longest_first \
   test_per_script_timeout_bounds_a_hang \
   test_changed_bound_gives_slow_watcher_suites_headroom \
-  test_script_can_trap_int_under_the_runner \
+  test_script_can_trap_stop_signals_under_the_runner \
   test_interrupted_run_leaves_no_remote_job_worker \
   test_terminated_run_leaves_no_remote_job_worker \
   test_killed_script_leaves_no_remote_job_worker \

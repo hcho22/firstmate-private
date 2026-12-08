@@ -1490,6 +1490,34 @@ PY
   pass "session-lock acquisition recovers directory residue and honors named refusal on both claim paths"
 }
 
+# A stopper TERMs a script once and waits, so a session-lock acquisition
+# waiting for the claim lock must stop inside that wait rather than after its
+# current child; a TERM trap body promised neither (the stop-signal comment in
+# bin/fm-lock.sh). The acquisition runs under a stand-in harness, as a session
+# would, and its lock-poll sleep is held past the exit wait.
+test_term_stops_a_session_lock_claim_blocked_in_a_child() {
+  local dir state holder pid
+  dir=$(make_case session-lock-term)
+  state="$dir/state"
+  ln -s "$(type -P bash)" "$dir/claude"
+  holder=$(fm_test_foreign_lock_holder "$state/.lock.acquire") \
+    || fail "session-lock-term: could not hold the claim lock"
+  fm_test_hold_child "$dir/fakebin" sleep /bin/sleep "$dir" 0.1
+  # shellcheck disable=SC2016 # positional params expand in the stand-in harness.
+  env -u CLAUDE_CODE_SESSION_ID -u CLAUDE_PID PATH="$dir/fakebin:$PATH" FM_HOME="$dir" \
+    FM_STATE_OVERRIDE="$state" "$dir/claude" -c \
+    'bash "$1" & printf "%s\n" "$!" > "$2"; wait "$!"' _ "$ROOT/bin/fm-lock.sh" "$dir/pid" \
+    > "$dir/lock.out" 2>&1 &
+  pid=$!
+  fm_test_term_mid_child "$pid" "$dir" "session-lock-term"
+  kill -TERM "$holder" 2>/dev/null || true
+  expect_code 143 "$FM_TEST_TERM_RC" "session-lock-term: a TERMed acquisition must exit 143"
+  assert_absent "$state/.lock" "session-lock-term: a stopped acquisition still wrote the session lock"
+  [ "$(cat "$state/.lock.acquire/pid")" = "$holder" ] \
+    || fail "session-lock-term: the stopped acquisition disturbed the foreign claim holder"
+  pass "a TERM stops a session-lock acquisition waiting on the claim lock without waiting on its child"
+}
+
 test_lock_empty_pid_uses_minimum_grace() {
   local dir state lockdir out
   dir=$(make_case lock-empty-grace)
@@ -2986,6 +3014,7 @@ test_lock_inaccessible_directory_replacement_is_retriable
 test_lock_real_directory_default_wait
 test_lock_failed_create_discards_owner
 test_session_lock_real_directory_residue
+test_term_stops_a_session_lock_claim_blocked_in_a_child
 test_lock_empty_pid_uses_minimum_grace
 test_lock_late_claim_loses_after_recreate
 test_lock_bounded_wait_earns_one_grace_window_for_unpublished_pid

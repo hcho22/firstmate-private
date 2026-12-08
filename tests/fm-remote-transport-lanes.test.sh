@@ -384,6 +384,30 @@ wait_until process_gone "$(cat "$RUN_PID")" \
   || fail "a cancelled running job's process group was not terminated"
 pass "a caller killed mid-wait stops its running job's process group"
 
+# T3d: a TERM reaches the entrypoint while it sits in its own result-poll pause;
+# it must end inside that pause rather than after it, and still cancel the job
+# it staged (the stop-signal comment in bin/fm-remote-entrypoint.sh). The pause
+# is held past the exit wait, so only a stop honored mid-child passes.
+HELD_DIR="$TMP_ROOT/entrypoint-term"
+HELD_FAKEBIN="$HELD_DIR/fakebin"
+HELD_RUN_PID="$TMP_ROOT/entrypoint-term-pid"
+mkdir -p "$HELD_FAKEBIN"
+fm_test_hold_child "$HELD_FAKEBIN" sleep /bin/sleep "$HELD_DIR" 0.3
+PATH="$HELD_FAKEBIN:$PATH" FM_REMOTE_JOB_ACTIVE_POLL_SECONDS=0.3 FM_REMOTE_JOB_TIMEOUT=$GATED_TIMEOUT \
+  FM_HOME="$LOCAL_HOME" FM_ROOT_OVERRIDE="$REMOTE_ROOT" FM_SSH_BIN="$FAKEBIN/fake-ssh" \
+  FM_FAKE_REMOTE_ENTRYPOINT="$REMOTE_ROOT/bin/fm-remote-entrypoint.sh" \
+  fm_test_pid_exec "$HELD_DIR/pid" "$ROOT/bin/fm-on.sh" build fm-gate-job.sh entrypoint-term \
+  "$GATE_LOG" "$NEVER_RELEASED" "$HELD_RUN_PID" > /dev/null 2>&1 &
+HELD_CALLER=$!
+fm_test_term_mid_child "$HELD_CALLER" "$HELD_DIR" "entrypoint-term"
+[ "$FM_TEST_TERM_RC" -ne 0 ] || fail "entrypoint-term: a TERMed transport call reported success"
+wait_until job_records_absent || fail "entrypoint-term: the stopped call left its job record behind"
+if [ -f "$HELD_RUN_PID" ]; then
+  wait_until process_gone "$(cat "$HELD_RUN_PID")" \
+    || fail "entrypoint-term: the stopped call left its running job's process behind"
+fi
+pass "a TERM stops the entrypoint inside its result-poll pause and still cancels its job"
+
 # T3c: a caller whose parent exits WITHOUT delivering any signal - the shape a
 # dead ssh channel leaves behind - still cancels through the entrypoint's
 # parent-liveness probe.

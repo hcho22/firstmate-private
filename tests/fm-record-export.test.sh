@@ -454,6 +454,30 @@ test_archive_commits_manifest_last_with_integrity_metadata() {
   pass "teardown archive commits a complete v1 manifest after every allowlisted source"
 }
 
+# A stopper TERMs a direct archive once and waits, so it must stop while its
+# archive engine works rather than after the engine returns, and it must stop
+# and reap that engine before it releases the task lock the engine works under;
+# a TERM trap body released the lock and carried on (the stop-signal comment in
+# bin/fm-record-export.sh). The engine is held past the exit wait.
+test_term_stops_a_direct_archive_and_its_engine_before_the_lock() {
+  local home export_root pid
+  home=$(make_home archive-term)
+  export_root="$TMP_ROOT/export-archive-term"
+  printf '%s\n' "$export_root" > "$home/config/record-export-root"
+  write_archive_fixture "$home" s1700000000.1.term
+  mkdir -p "$home/fakebin" "$home/held"
+  fm_test_hold_child "$home/fakebin" python3 "$(command -v python3)" "$home/held" '*archive-task*'
+  PATH="$home/fakebin:$PATH" FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" \
+    fm_test_pid_exec "$home/held/pid" "$EXPORTER" archive-task task-a > "$home/held/out" 2>&1 &
+  pid=$!
+  fm_test_term_mid_child "$pid" "$home/held" "archive-term" stops-child
+  expect_code 143 "$FM_TEST_TERM_RC" "archive-term: a TERMed archive must exit 143"
+  assert_absent "$home/state/.meta-task-a.lock" "archive-term: a stopped archive kept the task lock"
+  assert_absent "$export_root/archive/task-a/s1700000000.1.term/manifest.v1.json" \
+    "archive-term: a stopped archive still committed its manifest"
+  pass "a TERM stops a direct archive and reaps its engine before releasing the task lock"
+}
+
 test_archive_is_off_before_any_state_read_when_config_is_absent() {
   local home rc=0
   home=$(make_home archive-off)
@@ -910,6 +934,7 @@ test_sync_retracts_stale_records_as_one_live_snapshot
 test_sync_refuses_unknown_managed_artifacts_before_publication
 test_sync_detects_destination_parent_replacement
 test_archive_commits_manifest_last_with_integrity_metadata
+test_term_stops_a_direct_archive_and_its_engine_before_the_lock
 test_archive_is_off_before_any_state_read_when_config_is_absent
 test_archive_retry_is_idempotent_and_generations_never_overwrite
 test_archive_retry_accepts_sources_already_retired_after_commit

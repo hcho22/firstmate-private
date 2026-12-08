@@ -21,6 +21,7 @@ CONFIG=${FM_CONFIG_OVERRIDE:-$FM_HOME/config}
 STATE=${FM_STATE_OVERRIDE:-$FM_HOME/state}
 CONFIG_FILE="$CONFIG/record-export-root"
 ARCHIVE_META_LOCK=
+ARCHIVE_PID=
 
 die() { printf 'error: %s\n' "$1" >&2; exit 1; }
 usage() { sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
@@ -44,7 +45,15 @@ require_python() {
   command -v python3 >/dev/null 2>&1 || die "configured record export requires python3"
 }
 
+# The task lock must cover the whole archive transaction, so a stop first ends
+# and reaps the archive engine (its durable transaction survives that the way it
+# survives a crash) and only then releases the lock.
 archive_lock_release() {
+  if [ -n "$ARCHIVE_PID" ]; then
+    kill -TERM "$ARCHIVE_PID" 2>/dev/null || true
+    wait "$ARCHIVE_PID" 2>/dev/null || true
+    ARCHIVE_PID=
+  fi
   [ -z "$ARCHIVE_META_LOCK" ] || fm_lock_release "$ARCHIVE_META_LOCK" || true
 }
 
@@ -62,11 +71,20 @@ run_archive() {  # <task-id>
     || die "invalid task id for record export archive: $task"
   fm_lock_acquire_wait "$ARCHIVE_META_LOCK" \
     || die "cannot acquire task lock for record export archive: $task"
-  trap 'archive_lock_release' EXIT HUP INT TERM
-  python3 "$SCRIPT_DIR/fm-record-export.py" archive-task "$task" || rc=$?
+  # HUP and TERM keep bash's native fatal-signal handling, which runs the
+  # release through the EXIT trap and then ends this script by that signal; a
+  # trap body is not reliable for them (watcher_stop_signals in bin/fm-watch.sh
+  # owns why). The engine runs as a waited background child so a stop is
+  # honored while it works instead of once it returns.
+  trap archive_lock_release EXIT
+  trap 'exit 130' INT
+  python3 "$SCRIPT_DIR/fm-record-export.py" archive-task "$task" &
+  ARCHIVE_PID=$!
+  wait "$ARCHIVE_PID" || rc=$?
+  ARCHIVE_PID=
   archive_lock_release
   ARCHIVE_META_LOCK=
-  trap - EXIT HUP INT TERM
+  trap - EXIT INT
   return "$rc"
 }
 

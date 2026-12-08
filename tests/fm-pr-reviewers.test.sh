@@ -111,6 +111,39 @@ test_refusals_exit_nonzero() {
   pass "argument and lookup refusals exit nonzero"
 }
 
+# A TERM must stop the evidence read rather than remove its evidence file and
+# carry on (the stop-signal comment in bin/fm-pr-reviewers.sh). The fake gh
+# TERMs the script while it reads the first file's history; the second file's
+# history must never be read.
+test_term_stops_the_evidence_read() {
+  local dir pid rc=0
+  dir="$TMP_ROOT/term"
+  mkdir -p "$dir/fakebin" "$dir/tmp"
+  cat > "$dir/fakebin/gh" <<SH
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >> $(printf %q "$dir/calls")
+case "\$*" in
+  *"path=a.ts"*)
+    if mkdir $(printf %q "$dir/termed") 2>/dev/null; then
+      kill -TERM "\$(cat $(printf %q "$dir/pid"))"
+    fi
+    ;;
+esac
+exec bash $(printf %q "$FAKEBIN/gh") "\$@"
+SH
+  chmod +x "$dir/fakebin/gh"
+  TMPDIR="$dir/tmp" PATH="$dir/fakebin:$FAKEBIN:$PATH" \
+    fm_test_pid_exec "$dir/pid" "$SCRIPT" https://github.com/o/r/pull/7 > "$dir/out" 2>&1 &
+  pid=$!
+  wait "$pid" || rc=$?
+  [ -d "$dir/termed" ] || fail "term-evidence: the fixture never reached the first history read"
+  expect_code 143 "$rc" "term-evidence: a TERMed read must exit 143: $(cat "$dir/out")"
+  assert_no_grep 'path=dir/b.ts' "$dir/calls" "term-evidence: the read carried on to the next file after the TERM"
+  [ -z "$(ls -A "$dir/tmp")" ] || fail "term-evidence: the stopped read left its evidence file: $(ls -A "$dir/tmp")"
+  pass "a TERM stops the evidence read and removes its evidence file instead of carrying on"
+}
+
 test_candidates_use_api_logins_and_unique_commit_counts
 test_only_author_evidence_says_no_candidates
 test_refusals_exit_nonzero
+test_term_stops_the_evidence_read
