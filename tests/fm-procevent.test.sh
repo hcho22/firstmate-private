@@ -211,21 +211,31 @@ esac
 exit 2
 SH
 chmod +x "$LEASE_ADAPTERS/bin/"*.sh
+# Every launch below must reach its source before the lease taken at launch
+# expires, so no fresh-executable first run may land inside that window.
+fm_test_warm_stub "$LEASE_ADAPTERS/bin/"*.sh "$BLOCKER" "$STARTED_BLOCKER"
 
+# The fixture lease must outlast one detached launch, from the caller's refresh
+# to the source running, on a loaded host: that took up to 3.1 s with warmed
+# stubs at 12 exec-churn plus 6 CPU loops, so a 2 s lease (honoured until its
+# age reads 3) let the guard refuse a correctly refreshed launch. A stale lease
+# is still the input, so each wait below grows with it.
+LEASE_FIXTURE_SECONDS=8
 lease_pe() {
-  FM_ROOT_OVERRIDE="$LEASE_ADAPTERS" FM_PROCEVENT_OWNER_LEASE_SECONDS=2 \
+  FM_ROOT_OVERRIDE="$LEASE_ADAPTERS" FM_PROCEVENT_OWNER_LEASE_SECONDS="$LEASE_FIXTURE_SECONDS" \
     FM_PROCEVENT_OWNER_CHECK_SECONDS=1 pe "$@"
 }
-# wait_stale_lease <home>: wait until the owner lease is at least 3 s old. The
-# 60 s clock deadline only bounds a real hang, never the host's speed.
+# wait_stale_lease <home>: wait until the owner lease has expired, which is when
+# its age reads one second past LEASE_FIXTURE_SECONDS. The 60 s clock deadline
+# only bounds a real hang, never the host's speed.
 wait_stale_lease() {  # <home>
   local lease="$1/state/procevent/.owner-lease" deadline=$((SECONDS + 60))
   while [ "$SECONDS" -lt "$deadline" ]; do
     if perl -MTime::HiRes=clock_gettime,CLOCK_MONOTONIC -e '
       open my $in, "<", $ARGV[0] or exit 1;
       my $stamp = <$in>;
-      exit(clock_gettime(CLOCK_MONOTONIC) - $stamp >= 3 ? 0 : 1);
-    ' "$lease"; then
+      exit(clock_gettime(CLOCK_MONOTONIC) - $stamp >= $ARGV[1] ? 0 : 1);
+    ' "$lease" "$((LEASE_FIXTURE_SECONDS + 1))"; then
       return 0
     fi
     sleep 0.1
@@ -905,6 +915,11 @@ lavish_session "$REVIEW_ART"
 lavish_id=$("$ROOT/bin/fm-procevent-lavish.sh" source-id "$REVIEW_ART")
 fm_test_track_procevent_home "$HLT"
 PATH="$LAVISH_BIN:$PATH" FM_HOME="$HLT" "$ROOT/bin/fm-procevent-lavish.sh" arm "$REVIEW_ART" >/dev/null
+# The listener arm started must finish its one poll before reconcile is given
+# its chances to restart the ended review; a loaded host can take longer than
+# the whole reconcile loop below just to reach that first poll.
+wait_capture "$HLT" "$lavish_id" \
+  || fail "the armed review never captured the human's Send & End"
 for _ in $(seq 1 6); do
   PATH="$LAVISH_BIN:$PATH" pe "$HLT" reconcile >/dev/null
   sleep 0.3
@@ -3936,15 +3951,15 @@ pe "$HPACE" retire pace-src >/dev/null
 pe_register "$HPACE" lavish pace-src -- "$FAST_SOURCE" "$PACE_LOG" >/dev/null
 FM_PROCEVENT_LAUNCH_FLOOR_SECONDS=3600 pe "$HPACE" start pace-src > "$TMP_ROOT/replacement-pacing.out" 2>&1 &
 PACE_START_PID=$!
-pace_deadline=$((SECONDS + 4))
-while kill -0 "$PACE_START_PID" 2>/dev/null; do
-  if [ "$SECONDS" -ge "$pace_deadline" ]; then
-    pe "$HPACE" retire pace-src >/dev/null 2>&1 || true
-    wait "$PACE_START_PID" 2>/dev/null || true
-    fail "a replacement registration inherited the prior launch floor"
-  fi
-  sleep 0.1
-done
+# The verdict is the launch itself, not how quickly start returned: an inherited
+# floor holds the second launch back for the whole 3600s, so a launch seen inside
+# the wait helper's hang bound can only be a fresh floor, however slowly a
+# loaded host runs start.
+if ! wait_for_lines "$PACE_LOG" 2; then
+  pe "$HPACE" retire pace-src >/dev/null 2>&1 || true
+  wait "$PACE_START_PID" 2>/dev/null || true
+  fail "a replacement registration inherited the prior launch floor"
+fi
 wait "$PACE_START_PID" || fail "the replacement registration failed"
 [ "$(wc -l < "$PACE_LOG" | tr -d ' ')" = 2 ] \
   || fail "a replacement registration did not launch immediately"
@@ -4282,12 +4297,58 @@ orphan_pe() {  # <home> <command...>
     FM_HOME="$home" "$ROOT/bin/fm-procevent.sh" "$@"
 }
 
+# A home's session is modelled as continuous owner presence, held in the
+# background, because a foreground refresh between other steps leaves gaps the
+# short lease above cannot cover on a loaded host: a home's own reconcile, or
+# the steps between two refreshes, can outlast it. A home whose owner is under
+# test as GOING AWAY is still held present until its fixture's preconditions are
+# established AND observed, because a listener that never finished starting, or
+# was reaped while the test was still reading its process tree, is not the input
+# under test. The refresh is the lease touch every owner-presence command makes,
+# taken directly: those commands also wait on the source lock a running listener
+# holds, which stretched one refresh past the whole lease, and it starts nothing,
+# so a listener that failed to start is never replaced behind the assertions.
+# One loop per home keeps each refresh interval short of the lease however slow
+# another home's is; each loop ends with the suite and is bounded on its own, so
+# a failing case cannot leave one running.
+owner_presence_begin() {  # <home>...
+  local home
+  for home in "$@"; do
+    rm -f "$home.presence-stop"
+    FM_HOME="$home" bash -c '
+      . "$1/bin/fm-pr-lib.sh"
+      . "$1/bin/fm-wake-lib.sh"
+      . "$1/bin/fm-procevent-lib.sh"
+      deadline=$((SECONDS + 600))
+      while [ ! -e "$2.presence-stop" ] && kill -0 "$3" 2>/dev/null \
+        && [ "$SECONDS" -lt "$deadline" ]; do
+        fm_procevent_owner_lease_touch "$2/state" 2>/dev/null || true
+        sleep 0.25
+      done
+    ' _ "$ROOT" "$home" "$$" &
+    printf '%s\n' "$!" > "$home.presence-pid"
+  done
+}
+# The home's session goes away. Waits for its in-flight refresh, so the last
+# owner activity precedes return.
+owner_presence_end() {  # <home>...
+  local home
+  for home in "$@"; do
+    : > "$home.presence-stop"
+    wait "$(cat "$home.presence-pid")" 2>/dev/null || true
+  done
+}
+
 HORPHAN="$TMP_ROOT/orphan-dead-owner"; new_home "$HORPHAN"
 fm_test_track_procevent_home "$HORPHAN"
 HKEEP="$TMP_ROOT/orphan-live-owner"; new_home "$HKEEP"
 fm_test_track_procevent_home "$HKEEP"
 orphan_pe "$HORPHAN" register lavish orphan-src -- "$ORPHAN_STUB" "$TMP_ROOT/orphan-dead" >/dev/null
 orphan_pe "$HKEEP" register lavish keep-src -- "$QUIET_STUB" "$TMP_ROOT/orphan-live" >/dev/null
+# Begun before either launch: the second home's reconcile alone can outlast the
+# first home's lease on a loaded host. The live home stays present until its
+# listener is retired; the dead-owner home only until its preconditions hold.
+owner_presence_begin "$HORPHAN" "$HKEEP"
 orphan_pe "$HORPHAN" reconcile >/dev/null
 orphan_pe "$HKEEP" reconcile >/dev/null
 
@@ -4314,7 +4375,7 @@ pass "a detached listener starts reparented, with a live descendant tree under i
 
 # Only the second home's session stays present, on the same short bound, so the
 # owning session is the single difference between the two listeners.
-keep_owner_present() { orphan_pe "$HKEEP" reconcile >/dev/null 2>&1 || true; sleep 0.25; }
+owner_presence_end "$HORPHAN"
 
 # This stub exits on the ordinary signal, so the stop ceiling is not spent here.
 # The deadline is DERIVED from the documented bound; the timing case below is
@@ -4326,7 +4387,7 @@ orphan_started=$SECONDS
 while kill -0 -"$ORPHAN_PID" 2>/dev/null; do
   [ "$SECONDS" -lt "$deadline" ] \
     || fail "a listener whose owning session was gone kept its process group running for $((SECONDS - orphan_started))s, against a documented bound of ${orphan_bound}s"
-  keep_owner_present
+  sleep 0.25
 done
 # The descendant goes down with the same group signal, so it needs no bound of
 # its own beyond the slack that covers a loaded host.
@@ -4334,20 +4395,18 @@ deadline=$((SECONDS + PROOF_LOAD_SLACK))
 while kill -0 "$ORPHAN_DESCENDANT" 2>/dev/null; do
   [ "$SECONDS" -lt "$deadline" ] \
     || fail "a listener whose owning session was gone left a descendant running"
-  keep_owner_present
+  sleep 0.25
 done
 pass "a listener whose owning session is gone stops itself and its whole process group"
 
-keep_owner_present
 before=$(wc -l < "$TMP_ROOT/orphan-dead.ticks" | tr -d ' ')
 deadline=$((SECONDS + 2))
-while [ "$SECONDS" -lt "$deadline" ]; do keep_owner_present; done
+while [ "$SECONDS" -lt "$deadline" ]; do sleep 0.25; done
 after=$(wc -l < "$TMP_ROOT/orphan-dead.ticks" | tr -d ' ')
 [ "$before" = "$after" ] \
   || fail "the reaped listener's descendant kept spawning processes ($before then $after)"
 pass "reaping the listener stops the process churn under it"
 
-keep_owner_present
 kill -0 -"$KEEP_PID" 2>/dev/null \
   || fail "an identical listener in a home whose session is still there was reaped too"
 pass "an identical listener in a home whose session is still there is untouched"
@@ -4357,12 +4416,12 @@ pass "an identical listener in a home whose session is still there is untouched"
 wait_for "$TMP_ROOT/orphan-live.descendant" \
   || fail "the live-owner listener's child never spawned its own descendant"
 KEEP_DESCENDANT=$(cat "$TMP_ROOT/orphan-live.descendant")
-keep_owner_present
 orphan_pe "$HKEEP" retire keep-src >/dev/null
 wait_gone "-$KEEP_PID" \
   || fail "retiring a source left its reparented listener's process group running"
 wait_gone "$KEEP_DESCENDANT" \
   || fail "retiring a source left a descendant of its listener running"
+owner_presence_end "$HKEEP"
 pass "retiring a source reaps its reparented listener and every descendant under it"
 
 # --- an expired runner's guard retries unproved cleanup ---------------------
@@ -4402,6 +4461,9 @@ retry_pe() {  # <command...>
 }
 
 retry_pe register lavish retry-src -- "$ORPHAN_STUB" "$TMP_ROOT/stop-retry-marker" >/dev/null
+# Held present through startup for the reason owner_presence_begin gives; its
+# refresh never queries a process group, so it cannot spend the injected answer.
+owner_presence_begin "$RETRY_HOME"
 retry_pe reconcile >/dev/null
 wait_for "$RETRY_HOME/state/procevent/retry-src.runner" \
   || fail "the retry listener never recorded its runner"
@@ -4412,6 +4474,7 @@ printf '%s\n' "$RETRY_PID" > "$RETRY_STATE/target"
 wait_for "$TMP_ROOT/stop-retry-marker.descendant" \
   || fail "the retry listener's child never spawned its own descendant"
 RETRY_DESCENDANT=$(cat "$TMP_ROOT/stop-retry-marker.descendant")
+owner_presence_end "$RETRY_HOME"
 
 deadline=$((SECONDS + 60))
 while kill -0 -"$RETRY_PID" 2>/dev/null; do
