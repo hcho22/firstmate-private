@@ -233,13 +233,22 @@ fm_run_external_timeout() {
   # A shell wrapper can exit promptly on TERM while one of its descendants
   # ignores TERM; timeout then considers the command finished and does not send
   # its configured KILL. Explicitly reap that leftover group on a real timeout.
+  # That reap must not cut short the command's own TERM handling, so this
+  # wrapper outlives its command on TERM (timeout's -k still bounds the wait),
+  # then ends by that TERM without recording a status, as it did before.
   # shellcheck disable=SC2016  # Expansion is deliberately deferred to the child shell.
   fm_timeout_background "$runner" -k 1 "$seconds" bash -c '
     status_file=$1
     shift
     unset FM_TIMEOUT_GROUP_FILE
+    stopped=
+    trap "stopped=1" TERM
     "$@"
     command_rc=$?
+    if [ -n "$stopped" ]; then
+      trap - TERM
+      kill -TERM "$$"
+    fi
     printf "%s\n" "$command_rc" > "$status_file"
     exit "$command_rc"
   ' _ "$status_file" "$@"
