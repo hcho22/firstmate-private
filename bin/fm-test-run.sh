@@ -145,6 +145,16 @@
 # the script with a line naming it even when the script itself exits 0, so a
 # missing fake is fixed rather than silently tolerated.
 #
+# Code-root home guard (execution only, serial and concurrent alike): no test
+# may use this checkout as its Firstmate home. When <code root>/state does not
+# exist as a script starts and does exist when it ends, the runner fails that
+# script with a line naming it, even when the script itself exits 0, and removes
+# the directory so every later script still starts from a fresh checkout's code
+# root, where a test that silently depends on another's leaked home fails. Under
+# --jobs the line names the script that saw the directory appear, which may be
+# one running alongside the script that created it. A checkout that already
+# has state/ when a script starts (a live home) is left untouched and unchecked.
+#
 # Per-script machine-parseable markers (stdout):
 #   FM_TEST_BEGIN <iso8601> <script> family=<family> expected_gate_skip=<class>
 #   FM_TEST_END <iso8601> <script> exit=<code> duration_ms=<n> gate_skip=<true|false>
@@ -2829,9 +2839,11 @@ run_script_bounded() {  # <script> <out> <stream> <id> <work>
   local GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM
   # shellcheck source=tests/git-config-helpers.sh
   . "$ROOT/tests/git-config-helpers.sh" || return
-  local rc bound reason herdr_guard=0 saved_path=$PATH
+  local rc bound reason herdr_guard=0 home_guard=0 saved_path=$PATH
   : "$id"
   bound=$(script_bound_secs "$script")
+  # See "Code-root home guard" in the header.
+  [ -e "$ROOT/state" ] || [ -L "$ROOT/state" ] || home_guard=1
   rm -f "$out.guard" "$out.herdr"
   if herdr_guarded_family "$(family_for_basename "$(basename "$script")")"; then
     herdr_guard=1
@@ -2885,6 +2897,13 @@ run_script_bounded() {  # <script> <out> <stream> <id> <work>
   fi
   rm -f "$out.herdr"
   reap_script_sandbox "$work" "$out" "$stream"
+  if [ "$home_guard" -eq 1 ] && { [ -e "$ROOT/state" ] || [ -L "$ROOT/state" ]; }; then
+    rm -rf "$ROOT/state"
+    printf 'not ok - %s left %s/state behind, so it used the code root as a Firstmate home; give each case its own FM_HOME (the directory was removed so later scripts start from a fresh checkout)\n' \
+      "$script" "$ROOT" >>"$out"
+    [ "$stream" -eq 1 ] && tail -1 "$out"
+    [ "$rc" -ne 0 ] || rc=1
+  fi
   ACTIVE_SCRIPT_WORK=
   return "$rc"
 }

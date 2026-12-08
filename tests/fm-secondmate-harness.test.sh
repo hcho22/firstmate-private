@@ -1470,7 +1470,7 @@ inbox_stream() {  # <parent-state-dir> <task-id>
   local rec
   for rec in "$1/$2.inbox"/*.msg; do
     [ -e "$rec" ] || continue
-    bash -c '. "$1"; fm_task_inbox_body "$2"' _ "$ROOT/bin/fm-task-inbox-lib.sh" "$rec"
+    fm_test_inbox_body "$rec"
     printf '\n'
   done
 }

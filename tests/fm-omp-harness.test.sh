@@ -558,6 +558,7 @@ test_control_composer_and_model_tables() {
   bin=$(make_named_shells "$TMP_ROOT/named-model")
   # shellcheck disable=SC2016 # the quoted body expands inside the named shell
   out=$(env -u CLAUDECODE -u FM_OMP_HARNESS -u PI_CODING_AGENT -u CURSOR_AGENT -u CURSOR_INVOKED_AS -u FM_SUPERVISION_MODEL \
+    FM_HOME="$TMP_ROOT/named-model-home" \
     "$bin/omp" -c '. "$1"; fm_supervision_model' _ "$ROOT/bin/fm-wake-lib.sh")
   [ "$out" = extension ] || fail "an omp primary must run the extension supervision model, got '$out'"
   pass "control, composer, and supervision-model tables carry omp's verified values"
@@ -581,7 +582,7 @@ record_omp_session() {  # <root> <home> <session-pid> [omit] [drift]
     if [ "$drift" = "${pair##*:}" ]; then
       version="sha256:0000000000000000000000000000000000000000000000000000000000000000"
     else
-      version=$(bash -c '. "$1"; fm_pi_extension_version "$2"' _ "$ROOT/bin/fm-wake-lib.sh" "$root/.omp/extensions/$source") || return 1
+      version=$(FM_HOME="$home" bash -c '. "$1"; fm_pi_extension_version "$2"' _ "$ROOT/bin/fm-wake-lib.sh" "$root/.omp/extensions/$source") || return 1
     fi
     printf '%s\n%s\n' "$version" "$session_pid" > "$home/state/$marker"
   done
@@ -589,7 +590,7 @@ record_omp_session() {  # <root> <home> <session-pid> [omit] [drift]
 }
 
 owns() {  # <root> <home>
-  bash -c '. "$1"; fm_omp_extension_owns_supervision "$2" "$3"' _ "$ROOT/bin/fm-wake-lib.sh" "$2/state" "$1"
+  FM_HOME="$2" bash -c '. "$1"; fm_omp_extension_owns_supervision "$2" "$3"' _ "$ROOT/bin/fm-wake-lib.sh" "$2/state" "$1"
 }
 
 test_ownership_proof_is_omp_keyed() {
@@ -599,9 +600,9 @@ test_ownership_proof_is_omp_keyed() {
   root="$TMP_ROOT/own/root"; home="$TMP_ROOT/own/home"
   record_omp_session "$root" "$home" "$pid" || fail "could not record the omp session"
   owns "$root" "$home" || fail "a live session that loaded both omp extensions must own supervision"
-  bash -c '. "$1"; fm_pi_extension_owns_supervision "$2" "$3"' _ "$ROOT/bin/fm-wake-lib.sh" "$home/state" "$root" \
+  FM_HOME="$home" bash -c '. "$1"; fm_pi_extension_owns_supervision "$2" "$3"' _ "$ROOT/bin/fm-wake-lib.sh" "$home/state" "$root" \
     && fail "omp markers must never satisfy the Pi proof"
-  bash -c '. "$1"; fm_extension_owns_supervision "$2" "$3"' _ "$ROOT/bin/fm-wake-lib.sh" "$home/state" "$root" \
+  FM_HOME="$home" bash -c '. "$1"; fm_extension_owns_supervision "$2" "$3"' _ "$ROOT/bin/fm-wake-lib.sh" "$home/state" "$root" \
     || fail "the shared extension proof must accept the omp pair"
 
   root="$TMP_ROOT/own-drift/root"; home="$TMP_ROOT/own-drift/home"
@@ -838,8 +839,13 @@ const pi = {
 const mod = await import(pathToFileURL(process.env.EXT).href);
 mod.default(pi);
 await tool.execute();
-for (let i = 0; i < 60 && sent.length < 1; i += 1) await new Promise((r) => setTimeout(r, 100));
-const rows = readFileSync(process.env.FM_ARM_LOG, "utf8").trim().split("\n");
+// The follow-up lands as the first host closes, and the successor host starts
+// and confirms the handoff after it, so wait for the confirmation as well.
+const logRows = () => { try { return readFileSync(process.env.FM_ARM_LOG, "utf8").trim().split("\n"); } catch { return []; } };
+for (let i = 0; i < 600 && (sent.length < 1 || !logRows().some((row) => row.startsWith("confirmed "))); i += 1) {
+  await new Promise((r) => setTimeout(r, 100));
+}
+const rows = logRows();
 if (rows.some((row) => row.startsWith("plain-arm="))) throw new Error(`an opted-in home ran the plain arm: ${rows.join(" | ")}`);
 const hosts = rows.filter((row) => row.startsWith("host="));
 if (hosts.length !== 2) throw new Error(`expected the host and one successor host, got: ${rows.join(" | ")}`);

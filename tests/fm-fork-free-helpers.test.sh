@@ -145,13 +145,13 @@ test_epoch_helper_handles_locale_decimal_separators() {
     '  { [ "$now" -ge "$before" ] && [ "$now" -le "$after" ]; } || printf "real clock %q gave %q outside %s..%s\n" "$EPOCHREALTIME" "$now" "$before" "$after"' \
     'fi' > "$script"
   while IFS= read -r interpreter; do
-    out=$(LC_ALL=C "$interpreter" "$script" "$ROOT" simulated 2>&1) \
+    out=$(LC_ALL=C FM_STATE_OVERRIDE="$TMP_ROOT/state" "$interpreter" "$script" "$ROOT" simulated 2>&1) \
       || fail "simulated locale separators failed under $interpreter: $out"
     [ -z "$out" ] || fail "simulated locale separators differ under $interpreter:"$'\n'"$out"
     for loc in ar_EG.UTF-8 ar_SA.UTF-8 de_DE.UTF-8 fr_FR.UTF-8; do
       # locale -a spells the codeset ".UTF-8" or ".utf8" depending on the host.
       locale -a 2>/dev/null | grep -qxiE "${loc%.UTF-8}\.utf-?8" || continue
-      out=$(LC_ALL=$loc "$interpreter" "$script" "$ROOT" real 2>&1) \
+      out=$(LC_ALL=$loc FM_STATE_OVERRIDE="$TMP_ROOT/state" "$interpreter" "$script" "$ROOT" real 2>&1) \
         || fail "real $loc clock failed under $interpreter: $out"
       [ -z "$out" ] || fail "real $loc clock differs under $interpreter:"$'\n'"$out"
     done

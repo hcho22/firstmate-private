@@ -52,6 +52,7 @@ pass() { printf 'ok - %s\n' "$1"; }
 SESSION="fm-lab-afk-herdr-e2e-$$"
 export HERDR_SESSION="$SESSION"
 STATE_DIR=
+SUITE_HOME=
 HERDR_SHIM_DIR=
 LOG_FILE=
 DAEMON_PID=
@@ -68,11 +69,17 @@ cleanup_all() {
   herdr_safe_stop_and_delete "$SESSION" 2>/dev/null || true
   rm -rf "${HERDR_SHIM_DIR:-}" 2>/dev/null || true
   rm -rf "${STATE_DIR:-}" 2>/dev/null || true
+  rm -rf "${SUITE_HOME:-}" 2>/dev/null || true
 }
 trap cleanup_all EXIT
 fm_herdr_lab_prepare "$SESSION" || fail "could not prepare isolated Herdr lab session"
 
 # --- source the daemon (for afk_enter/afk_exit/FM_INJECT_MARK) + the backend -
+# The code root is no home of this suite's: sourcing the daemon and every
+# process it starts resolve this scratch home instead.
+SUITE_HOME=$(mktemp -d "${TMPDIR:-/tmp}/fm-afk-herdr-e2e-home.XXXXXX") || fail "could not create a scratch home"
+mkdir -p "$SUITE_HOME/state" || fail "could not create the scratch home's state directory"
+export FM_HOME="$SUITE_HOME"
 # shellcheck source=/dev/null
 . "$DAEMON"
 fm_backend_source herdr || fail "fm_backend_source herdr failed"

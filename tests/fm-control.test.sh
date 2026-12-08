@@ -846,7 +846,7 @@ test_remote_secondmate_is_refused_by_placement() {
 
 hold_lifecycle_lock() {  # <lock-path>: holds it until its state directory is gone
   local lifecycle_lock_path=$1 deadline
-  . "$ROOT/bin/fm-wake-lib.sh"
+  FM_STATE_OVERRIDE="${lifecycle_lock_path%/*}" . "$ROOT/bin/fm-wake-lib.sh"
   fm_lock_try_acquire "$lifecycle_lock_path" || return 1
   deadline=$((SECONDS + 600))
   while [ -d "${lifecycle_lock_path%/*}" ] && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.1; done
@@ -1277,8 +1277,7 @@ test_fm_send_still_marks_the_same_secondmate_task() {
   expect_code 0 "$rc" "fm-send to a secondmate should still succeed"$'\n'"$out"
   # The marked steer rides fm-send's durable inbox plane; only the doorbell is
   # typed, so the marker is asserted on the recorded body.
-  case "$(bash -c '. "$1"; fm_task_inbox_body "$2"' _ "$ROOT/bin/fm-task-inbox-lib.sh" \
-    "$dir/home/state/domain.inbox/001.msg")" in
+  case "$(fm_test_inbox_body "$dir/home/state/domain.inbox/001.msg")" in
     "$FM_FROMFIRST_MARK"*) : ;;
     *) fail "fm-send must still mark a kind=secondmate target: $(literals "$dir")" ;;
   esac

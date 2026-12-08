@@ -925,7 +925,7 @@ test_release_rechecks_away_after_waiting_on_task_lock() {
     || fail "could not hold the work item for the captain"
   printf 'Ship it.\n' > "$home/go-race.txt"
 
-  bash -c '. "$1/bin/fm-wake-lib.sh"; fm_lock_acquire_wait "$2" && : > "$3" && sleep 30' _ \
+  FM_HOME="$home" bash -c '. "$1/bin/fm-wake-lib.sh"; fm_lock_acquire_wait "$2" && : > "$3" && sleep 30' _ \
     "$ROOT" "$home/state/.control-sample-widget.lock" "$home/control-held" &
   holder=$!
   wait_for_test_file "$home/control-held" "$holder" || fail "the task control lock was not taken"

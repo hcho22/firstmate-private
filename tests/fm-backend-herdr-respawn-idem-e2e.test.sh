@@ -58,6 +58,10 @@ cleanup_all() {
   rm -rf "$SCRATCH"
 }
 trap cleanup_all EXIT
+# The code root is no home of this suite's: the backend's home-wide state
+# (locks, journals) resolves under this scratch home instead.
+export FM_HOME="$SCRATCH/home"
+mkdir -p "$FM_HOME/state"
 fm_herdr_lab_prepare "$SESSION" || fail "could not prepare isolated Herdr lab session"
 
 # shellcheck source=/dev/null

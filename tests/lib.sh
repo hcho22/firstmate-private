@@ -274,6 +274,16 @@ export FM_REMOTE_JOB_REAP_SCOPE="$FM_TEST_TMPDIR"
 FM_TEST_CLEANUP_DIRS=()
 FM_TEST_CLEANUP_REGISTRY=$(mktemp "$FM_TEST_TMPDIR/.fm-test-cleanup.$$.XXXXXX") || return 1
 
+# fm_test_inbox_body <state>/<task>.inbox/[handled/]<record>: one steering-inbox
+# record's logical body, read through its production owner
+# (bin/fm-task-inbox-lib.sh). That library resolves a home as it loads and
+# creates the home's state directory, so the read runs against the record's own
+# state directory and never makes the code root a home.
+fm_test_inbox_body() {
+  FM_STATE_OVERRIDE="${1%/*.inbox/*}" bash -c '. "$1"; fm_task_inbox_body "$2"' _ \
+    "$ROOT/bin/fm-task-inbox-lib.sh" "$1"
+}
+
 fm_test_pid_identity() {
   local pid=$1
   FM_STATE_OVERRIDE="$FM_TEST_TMPDIR" bash -c \

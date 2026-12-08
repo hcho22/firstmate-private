@@ -355,7 +355,7 @@ test_create_task_refuses_duplicate_name() {
   paseo_terminal_ls_response "$dir" 1 "eeeeeeee-0000-0000-0000-000000000000" "wks_existing00000000" "$name"
   fb=$(make_paseo_fakebin "$dir")
   out=$(PATH="$fb:$PATH" FM_PASEO_LOG="$dir/log" FM_PASEO_RESPONSES="$dir/responses" \
-    bash -c '. "$0/bin/backends/paseo.sh"; fm_backend_paseo_create_task fm-dup1 /tmp/proj' "$ROOT" 2>&1)
+    FM_STATE_OVERRIDE="$dir/state" bash -c '. "$0/bin/backends/paseo.sh"; fm_backend_paseo_create_task fm-dup1 /tmp/proj' "$ROOT" 2>&1)
   status=$?
   [ "$status" -ne 0 ] || fail "create_task should refuse an existing terminal name (paseo itself does not enforce uniqueness)"
   assert_contains "$out" "already exists" "create_task did not report the duplicate name"
@@ -377,7 +377,7 @@ test_create_task_creates_and_parses_ids() {
   jq -n '{id:"cccccccc-2222-2222-2222-222222222222"}' >"$dir/responses/4.out"
   fb=$(make_paseo_fakebin "$dir")
   out=$(PATH="$fb:$PATH" FM_PASEO_LOG="$dir/log" FM_PASEO_RESPONSES="$dir/responses" \
-    bash -c '. "$0/bin/backends/paseo.sh"; fm_backend_paseo_create_task fm-newtask /tmp/proj' "$ROOT")
+    FM_STATE_OVERRIDE="$dir/state" bash -c '. "$0/bin/backends/paseo.sh"; fm_backend_paseo_create_task fm-newtask /tmp/proj' "$ROOT")
   [ "$out" = "cccccccc-2222-2222-2222-222222222222 wks_bbbbbbbbbbbbbbbb" ] \
     || fail "create_task should echo '<terminal_id> <workspace_id>', got '$out'"
   assert_contains "$(cat "$dir/log")" $'\x1f''workspace'$'\x1f''create'$'\x1f''--path'$'\x1f''/tmp/proj'$'\x1f''--isolation'$'\x1f''local'$'\x1f''--title'$'\x1f''firstmate' \
@@ -418,7 +418,7 @@ test_create_task_refuses_unreadable_inventory() {
     esac
     fb=$(make_paseo_fakebin "$dir")
     PATH="$fb:$PATH" FM_PASEO_LOG="$dir/log" FM_PASEO_RESPONSES="$dir/responses" \
-      bash -c '. "$0/bin/backends/paseo.sh"; fm_backend_paseo_create_task fm-newtask /tmp/proj' "$ROOT" >/dev/null 2>&1
+      FM_STATE_OVERRIDE="$dir/state" bash -c '. "$0/bin/backends/paseo.sh"; fm_backend_paseo_create_task fm-newtask /tmp/proj' "$ROOT" >/dev/null 2>&1
     status=$?
     [ "$status" -ne 0 ] || fail "create_task must refuse when the inventory is unreadable ($case_name)"
     case "$(cat "$dir/log")" in
@@ -444,7 +444,7 @@ test_create_task_adopts_existing_shared_workspace() {
   jq -n '{id:"dddddddd-3333-3333-3333-333333333333"}' >"$dir/responses/3.out"
   fb=$(make_paseo_fakebin "$dir")
   out=$(PATH="$fb:$PATH" FM_PASEO_LOG="$dir/log" FM_PASEO_RESPONSES="$dir/responses" \
-    bash -c '. "$0/bin/backends/paseo.sh"; fm_backend_paseo_create_task fm-second /tmp/proj' "$ROOT")
+    FM_STATE_OVERRIDE="$dir/state" bash -c '. "$0/bin/backends/paseo.sh"; fm_backend_paseo_create_task fm-second /tmp/proj' "$ROOT")
   [ "$out" = "dddddddd-3333-3333-3333-333333333333 wks_bbbbbbbbbbbbbbbb" ] \
     || fail "create_task should reuse this project's firstmate workspace, got '$out'"
   case "$(cat "$dir/log")" in
@@ -525,7 +525,7 @@ test_create_task_adopts_own_paseo_workspace_first() {
   jq -n '{id:"eeeeeeee-4444-4444-4444-444444444444"}' >"$dir/responses/3.out"
   fb=$(make_paseo_fakebin "$dir")
   out=$(PATH="$fb:$PATH" FM_PASEO_LOG="$dir/log" FM_PASEO_RESPONSES="$dir/responses" PASEO_WORKSPACE_ID=wks_own0000000000000 \
-    bash -c '. "$0/bin/backends/paseo.sh"; fm_backend_paseo_create_task fm-own /tmp/proj' "$ROOT")
+    FM_STATE_OVERRIDE="$dir/state" bash -c '. "$0/bin/backends/paseo.sh"; fm_backend_paseo_create_task fm-own /tmp/proj' "$ROOT")
   [ "$out" = "eeeeeeee-4444-4444-4444-444444444444 wks_own0000000000000" ] \
     || fail "create_task should adopt the tab's own workspace (PASEO_WORKSPACE_ID) before a title match, got '$out'"
   pass "fm_backend_paseo_create_task: adopts the workspace firstmate itself runs in (PASEO_WORKSPACE_ID) when its cwd is the project, ahead of the title lookup"
@@ -542,7 +542,7 @@ test_create_task_adopts_own_workspace_for_any_project() {
   jq -n '{id:"ffffffff-5555-5555-5555-555555555555"}' >"$dir/responses/3.out"
   fb=$(make_paseo_fakebin "$dir")
   out=$(PATH="$fb:$PATH" FM_PASEO_LOG="$dir/log" FM_PASEO_RESPONSES="$dir/responses" PASEO_WORKSPACE_ID=wks_own0000000000000 \
-    bash -c '. "$0/bin/backends/paseo.sh"; fm_backend_paseo_create_task fm-other /tmp/proj' "$ROOT")
+    FM_STATE_OVERRIDE="$dir/state" bash -c '. "$0/bin/backends/paseo.sh"; fm_backend_paseo_create_task fm-other /tmp/proj' "$ROOT")
   [ "$out" = "ffffffff-5555-5555-5555-555555555555 wks_own0000000000000" ] \
     || fail "create_task should put the tab in firstmate's own workspace whatever the project, got '$out'"
   case "$(cat "$dir/log")" in
@@ -882,7 +882,7 @@ test_kill_keeps_workspace_when_inventory_unreadable() {
   mkdir -p "$dir/responses"
   fb=$(make_paseo_fakebin "$dir")
   PATH="$fb:$PATH" FM_PASEO_LOG="$dir/log" FM_PASEO_RESPONSES="$dir/responses" \
-    bash -c '. "$0/bin/backends/paseo.sh"; fm_backend_paseo_kill "aaaaaaaa-0000-0000-0000-000000000000:wks_bbbbbbbbbbbbbbbb"' "$ROOT"
+    FM_STATE_OVERRIDE="$dir/state" bash -c '. "$0/bin/backends/paseo.sh"; fm_backend_paseo_kill "aaaaaaaa-0000-0000-0000-000000000000:wks_bbbbbbbbbbbbbbbb"' "$ROOT"
   assert_contains "$(cat "$dir/log")" $'\x1f''terminal'$'\x1f''kill'$'\x1f''aaaaaaaa-0000-0000-0000-000000000000' \
     "kill did not close the terminal"
   case "$(cat "$dir/log")" in
@@ -1017,7 +1017,7 @@ test_kill_is_best_effort_when_terminal_kill_fails() {
   printf '1\n' >"$dir/responses/1.exit"
   fb=$(make_paseo_fakebin "$dir")
   PATH="$fb:$PATH" FM_PASEO_LOG="$dir/log" FM_PASEO_RESPONSES="$dir/responses" \
-    bash -c '. "$0/bin/backends/paseo.sh"; fm_backend_paseo_kill "aaaaaaaa-0000-0000-0000-000000000000:wks_bbbbbbbbbbbbbbbb"' "$ROOT"
+    FM_STATE_OVERRIDE="$dir/state" bash -c '. "$0/bin/backends/paseo.sh"; fm_backend_paseo_kill "aaaaaaaa-0000-0000-0000-000000000000:wks_bbbbbbbbbbbbbbbb"' "$ROOT"
   status=$?
   expect_code 0 "$status" "kill must stay best-effort (never fail) even when terminal kill fails"
   pass "fm_backend_paseo_kill: never fails even when terminal kill fails"

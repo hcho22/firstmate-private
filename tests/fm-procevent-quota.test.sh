@@ -14,6 +14,10 @@ VERSION_COUNT="$LAB/version-count"
 cleanup() { rm -rf "$LAB"; }
 trap cleanup EXIT
 mkdir -p "$FAKEBIN" "$NO_QUOTA_BIN"
+# The code root is no home of this suite's: a call that names no home of its
+# own resolves to this scratch one.
+export FM_HOME="$LAB/home"
+mkdir -p "$FM_HOME/state"
 for command_name in dirname jq mkdir sleep; do
   ln -s "$(command -v "$command_name")" "$NO_QUOTA_BIN/$command_name"
 done

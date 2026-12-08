@@ -5684,7 +5684,8 @@ fm_lock_acquire_wait "$FM_TEST_LOCK"
 while [ ! -e "$FM_TEST_RELEASE" ] && [ -d "${FM_TEST_RELEASE%/*}" ]; do sleep 0.01; done
 SH
   chmod +x "$dir/poll-publish-holder.sh"
-  FM_TEST_ROOT="$ROOT" FM_TEST_LOCK="$PR_POLL_HOLDER_LOCK" \
+  # The holder's home is the case's, never the code root.
+  FM_STATE_OVERRIDE="$state" FM_TEST_ROOT="$ROOT" FM_TEST_LOCK="$PR_POLL_HOLDER_LOCK" \
     FM_TEST_ACQUIRED="$PR_POLL_HOLDER_ACQUIRED" FM_TEST_RELEASE="$PR_POLL_HOLDER_RELEASE" \
     "$dir/poll-publish-holder.sh" &
   PR_POLL_HOLDER_PID=$!

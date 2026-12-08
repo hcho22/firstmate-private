@@ -739,7 +739,7 @@ SH
   sleep 30 &
   other=$!
   printf '%s\n' "$other" > "$dir/state/.lock"
-  identity=$(bash -c '. "$1/bin/fm-wake-lib.sh"; fm_pid_identity "$2"' _ "$ROOT" "$other")
+  identity=$(FM_HOME="$dir" bash -c '. "$1/bin/fm-wake-lib.sh"; fm_pid_identity "$2"' _ "$ROOT" "$other")
   : > "$dir/state/release-arm"
   out=$(FM_AGY_SESSION_OWNER_PID=$other FM_AGY_SESSION_OWNER_IDENTITY=$identity FM_HOME="$dir" \
     FM_SUPERVISION_HOST_PRIMARY=agy "$dir/bin/fm-supervision-host.sh" </dev/null)
@@ -772,10 +772,10 @@ test_session_lock_agy_delegate_requires_secret_and_opt_in() {
   owner=$!
   deadline=$((SECONDS + 60))
   while [ "$SECONDS" -lt "$deadline" ]; do
-    bash -c '. "$1/bin/fm-wake-lib.sh"; . "$1/bin/fm-session-lock-lib.sh"; fm_harness_pid_alive "$2"' _ "$ROOT" "$owner" && break
+    FM_HOME="$dir" bash -c '. "$1/bin/fm-wake-lib.sh"; . "$1/bin/fm-session-lock-lib.sh"; fm_harness_pid_alive "$2"' _ "$ROOT" "$owner" && break
     sleep 0.1
   done
-  identity=$(bash -c '. "$1/bin/fm-wake-lib.sh"; fm_pid_identity "$2"' _ "$ROOT" "$owner")
+  identity=$(FM_HOME="$dir" bash -c '. "$1/bin/fm-wake-lib.sh"; fm_pid_identity "$2"' _ "$ROOT" "$owner")
   [ -n "$identity" ] || fail "agy delegate: could not read the fixture owner identity"
   printf '%s\n' "$owner" > "$dir/state/.lock"
   (umask 077; printf 'conversation=c-1\nlock_pid=%s\ndelegate_secret=%s\n' "$owner" "$secret" > "$dir/state/.agy-rewake-channel")

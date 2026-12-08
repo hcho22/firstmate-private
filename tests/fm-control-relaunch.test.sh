@@ -2439,7 +2439,7 @@ test_concurrent_relaunch_is_refused() {
   # library fm-control uses.
   (
     # shellcheck source=/dev/null
-    . "$ROOT/bin/fm-wake-lib.sh"
+    FM_STATE_OVERRIDE="$dir/home/state" . "$ROOT/bin/fm-wake-lib.sh"
     fm_lock_try_acquire "$lock" || exit 1
     deadline=$((SECONDS + 600))
     while [ -d "$dir" ] && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.1; done
@@ -2468,7 +2468,7 @@ test_direct_spawn_relaunch_participates_in_the_lifecycle_lock() {
   printf 'zsh' > "$dir/fake/command"
   lock="$dir/home/state/.control-rl26.lock"
   (
-    . "$ROOT/bin/fm-wake-lib.sh"
+    FM_STATE_OVERRIDE="$dir/home/state" . "$ROOT/bin/fm-wake-lib.sh"
     fm_lock_try_acquire "$lock" || exit 1
     deadline=$((SECONDS + 600))
     while [ -d "$dir" ] && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.1; done
@@ -2492,7 +2492,7 @@ test_promotion_participates_in_the_lifecycle_lock_before_metadata_resolution() {
   add_ship_task "$dir" rl82 claude
   lock="$dir/home/state/.control-rl82.lock"
   (
-    . "$ROOT/bin/fm-wake-lib.sh"
+    FM_STATE_OVERRIDE="$dir/home/state" . "$ROOT/bin/fm-wake-lib.sh"
     fm_lock_try_acquire "$lock" || exit 1
     deadline=$((SECONDS + 600))
     while [ -d "$dir" ] && [ "$SECONDS" -lt "$deadline" ]; do sleep 0.1; done

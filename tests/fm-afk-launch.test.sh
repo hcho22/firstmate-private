@@ -38,6 +38,11 @@ export CLAUDECODE=1 FM_TEST_HARNESS=claude FM_TEST_SEAM=1
 OFF_CONFIG=$(mktemp -d "${TMPDIR:-/tmp}/fm-afk-off-config.XXXXXX")
 : > "$OFF_CONFIG/supervision-host-off"
 export FM_CONFIG_OVERRIDE="$OFF_CONFIG"
+# The code root is no home of this suite's: a unit that names no home of its own
+# (sourcing the launcher for one function, say) resolves to this scratch one.
+SUITE_HOME=$(mktemp -d "${TMPDIR:-/tmp}/fm-afk-suite-home.XXXXXX")
+mkdir -p "$SUITE_HOME/state"
+export FM_HOME="$SUITE_HOME"
 
 FAILED=0
 fail() { printf 'not ok - %s\n' "$1" >&2; FAILED=1; }
@@ -50,7 +55,7 @@ TRACK_TMUX_SESSIONS=""
 GLOBAL_CLEANUP() {
   declare -F rex_test_cleanup >/dev/null 2>&1 && rex_test_cleanup
   rm -f "$SLEEPER" 2>/dev/null || true
-  rm -rf "$OFF_CONFIG" 2>/dev/null || true
+  rm -rf "$OFF_CONFIG" "$SUITE_HOME" 2>/dev/null || true
   local s
   for s in $TRACK_TMUX_SESSIONS; do
     tmux kill-session -t "$s" 2>/dev/null || true

@@ -97,7 +97,7 @@ setup_home() {
 # owner (bin/fm-task-inbox-lib.sh). Command substitution strips trailing
 # newlines, so byte-exact trailing assertions read the raw record instead.
 record_body() {  # <record-path>
-  bash -c '. "$1"; fm_task_inbox_body "$2"' _ "$ROOT/bin/fm-task-inbox-lib.sh" "$1"
+  fm_test_inbox_body "$1"
 }
 
 test_secondmate_target_is_marked() {

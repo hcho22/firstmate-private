@@ -2519,10 +2519,15 @@ EOF
   printf '%s|%s\n' "$home" "$subhome"
 }
 
+# The wake library creates its home's state directory as it loads, so the
+# helpers below load it against a scratch one: never the code root, and never a
+# case's own state directory, which some cases need to stay absent.
+LOCK_LIB_STATE="$TMP_ROOT/lock-lib-home/state"
+
 task_set_lock_path() {  # <state-dir>
   local state=$1
   # shellcheck source=/dev/null
-  ( . "$ROOT/bin/fm-wake-lib.sh"; fm_task_set_lock_path "$state" )
+  ( FM_STATE_OVERRIDE="$LOCK_LIB_STATE" . "$ROOT/bin/fm-wake-lib.sh"; fm_task_set_lock_path "$state" )
 }
 
 # The holder must stay ALIVE: fm_lock_try_acquire reclaims a lock whose owning
@@ -2546,7 +2551,7 @@ hold_lock() {
   # contention under test could not happen.
   (
     # shellcheck source=/dev/null
-    . "$ROOT/bin/fm-wake-lib.sh"
+    FM_STATE_OVERRIDE="$LOCK_LIB_STATE" . "$ROOT/bin/fm-wake-lib.sh"
     fm_lock_try_acquire "$lock" || exit 1
     [ -z "$role" ] || fm_lock_set_role "$lock" "$role" || exit 1
     deadline=$((SECONDS + 600))

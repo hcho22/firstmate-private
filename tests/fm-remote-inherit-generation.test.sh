@@ -3,15 +3,17 @@
 set -eu
 # shellcheck source=tests/lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
-# shellcheck source=bin/fm-wake-lib.sh
-. "$ROOT/bin/fm-wake-lib.sh"
-# shellcheck source=bin/fm-secondmate-nudge-lib.sh
-. "$ROOT/bin/fm-secondmate-nudge-lib.sh"
 
 TMP_ROOT=$(fm_test_tmproot fm-remote-inherit-generation)
 PARENT="$TMP_ROOT/parent"
 REMOTE_HOME="$TMP_ROOT/receiver"
 mkdir -p "$PARENT/config" "$PARENT/data" "$PARENT/state" "$REMOTE_HOME/config" "$REMOTE_HOME/data"
+# This shell is the sending home, never the code root.
+FM_HOME="$PARENT"
+# shellcheck source=bin/fm-wake-lib.sh
+. "$ROOT/bin/fm-wake-lib.sh"
+# shellcheck source=bin/fm-secondmate-nudge-lib.sh
+. "$ROOT/bin/fm-secondmate-nudge-lib.sh"
 cat > "$PARENT/data/secondmates.md" <<EOF
 - fixture - Synthetic inheritance (host: fixture-host; root: $ROOT; home: $REMOTE_HOME; scope: fixtures; projects: none; added 2026-11-05)
 EOF

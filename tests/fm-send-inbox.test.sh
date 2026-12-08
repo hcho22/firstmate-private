@@ -116,7 +116,7 @@ run_send() { # <case-dir> <err-file> [env...] -- <fm-send args...>
 }
 
 record_body() { # <record>
-  bash -c '. "$1"; fm_task_inbox_body "$2"' _ "$ROOT/bin/fm-task-inbox-lib.sh" "$2"
+  fm_test_inbox_body "$1"
 }
 
 test_text_steer_rides_inbox() {
@@ -128,7 +128,7 @@ test_text_steer_rides_inbox() {
   expect_code 0 "$rc" "an inbox-plane steer should exit 0 at enqueue"
   rec="$dir/home/state/t1.inbox/001.msg"
   [ -f "$rec" ] || fail "the steer was not durably recorded at $rec"
-  body=$(record_body _ "$rec")
+  body=$(record_body "$rec")
   [ "$body" = "please rebase onto main" ] || fail "the recorded body differs: $body"
   typed=$(cat "$dir/send.log")
   assert_contains "$typed" "Firstmate instruction waiting: list \"\$FM_TASK_INBOX\"/*.msg in your 't1.inbox' steering inbox" \
@@ -187,7 +187,7 @@ test_multiline_steer_is_legal() {
   run_send "$dir" "$err" -- t1 $'first line\nsecond line\nthird: with punctuation'
   rc=$?
   expect_code 0 "$rc" "a multi-line steer should succeed"
-  body=$(record_body _ "$dir/home/state/t1.inbox/001.msg")
+  body=$(record_body "$dir/home/state/t1.inbox/001.msg")
   [ "$body" = $'first line\nsecond line\nthird: with punctuation' ] ||
     fail "the multi-line body did not round-trip:"$'\n'"$body"
   case "$(cat "$dir/send.log")" in
@@ -346,7 +346,7 @@ test_secondmate_marker_and_enqueue_delivery() {
   fm_write_secondmate_meta "$dir/home/state/domain.meta" "$dir/home" "sess:fm-domain"
   run_send "$dir" "$err" -- fm-domain "please summarize fleet health" ||
     fail "a secondmate steer should succeed"
-  body=$(record_body _ "$dir/home/state/domain.inbox/001.msg")
+  body=$(record_body "$dir/home/state/domain.inbox/001.msg")
   case "$body" in
   "$FM_FROMFIRST_MARK"corr=*) : ;;
   *) fail "the recorded body lost the from-firstmate marker/corr framing:"$'\n'"$body" ;;
@@ -395,7 +395,7 @@ SH
   [ -f "$rec" ] || fail "bookkeeping failure test did not durably enqueue the steer"
   [ "$(find "$dir/home/state/domain.inbox" -maxdepth 1 -name '*.msg' | wc -l | tr -d ' ')" = 1 ] ||
     fail "the delivered steer was duplicated:"$'\n'"$(ls "$dir/home/state/domain.inbox")"
-  body=$(record_body _ "$rec")
+  body=$(record_body "$rec")
   case "$body" in
   "$FM_FROMFIRST_MARK"corr=*) : ;;
   *) fail "bookkeeping failure test lost the secondmate marker: $body" ;;
@@ -414,7 +414,7 @@ test_delivery_lock_serializes_enqueue() {
   dir=$(setup_case delivery-lock)
   err="$dir/send.err"
   waiting="$dir/delivery-lock-waiting"
-  . "$ROOT/bin/fm-task-inbox-lib.sh"
+  FM_STATE_OVERRIDE="$dir/home/state" . "$ROOT/bin/fm-task-inbox-lib.sh"
   lock=$(fm_task_inbox_delivery_lock_path "$dir/home/state" t1)
   fm_task_inbox_lock_acquire "$lock" || fail "could not acquire the inbox delivery lock"
   cat > "$dir/fakebin/sleep" <<'SH'
@@ -453,7 +453,7 @@ test_meta_lock_contention_fails_bounded() {
   err="$dir/send.err"
   marker="$dir/meta-lock-held"
   lock="$dir/home/state/.meta-t1.lock"
-  bash -c '
+  FM_STATE_OVERRIDE="$dir/home/state" bash -c '
     . "$1"
     fm_lock_acquire_wait "$2"
     touch "$3"

@@ -246,7 +246,7 @@ latest_reread_instruction() {
 }
 
 inbox_record_body() {  # <record>
-  bash -c '. "$1"; fm_task_inbox_body "$2"' _ "$ROOT/bin/fm-task-inbox-lib.sh" "$1"
+  fm_test_inbox_body "$1"
 }
 
 run_config_push() {
