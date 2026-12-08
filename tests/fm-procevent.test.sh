@@ -4025,15 +4025,15 @@ done
 printf '%s\n' "$(( $(date +%s) + 3600 ))" > "$ROLLBACK_STAMP"
 FM_PROCEVENT_LAUNCH_FLOOR_SECONDS=3600 pe "$HROLLBACK" start rollback-src > "$TMP_ROOT/rollback.out" 2>&1 &
 ROLLBACK_START_PID=$!
-rollback_deadline=$((SECONDS + 4))
-while kill -0 "$ROLLBACK_START_PID" 2>/dev/null; do
-  if [ "$SECONDS" -ge "$rollback_deadline" ]; then
-    pe "$HROLLBACK" retire rollback-src >/dev/null 2>&1 || true
-    wait "$ROLLBACK_START_PID" 2>/dev/null || true
-    fail "a pre-reboot monotonic stamp delayed the first launch"
-  fi
-  sleep 0.1
-done
+# As with the replacement floor above, the verdict is the launch itself: a stamp
+# honoured as live holds the second launch back for the whole 3600s floor, so a
+# launch seen inside the wait helper's hang bound can only mean the stamp was
+# treated as expired, however slowly a loaded host runs start.
+if ! wait_for_lines "$ROLLBACK_LOG" 2; then
+  pe "$HROLLBACK" retire rollback-src >/dev/null 2>&1 || true
+  wait "$ROLLBACK_START_PID" 2>/dev/null || true
+  fail "a pre-reboot monotonic stamp delayed the first launch"
+fi
 wait "$ROLLBACK_START_PID" || fail "the rollback-paced source failed"
 [ "$(wc -l < "$ROLLBACK_LOG" | tr -d ' ')" = 2 ] \
   || fail "the rollback-paced source did not invoke twice"
