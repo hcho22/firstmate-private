@@ -1074,6 +1074,82 @@ SH
   pass "only the real-herdr-gated and live-harness-optin families reach the real herdr; any other script that does is failed"
 }
 
+# No test may use the checkout it runs from as its Firstmate home. A script that
+# leaves <code root>/state behind fails even when it exits 0, and the runner
+# removes the directory so a later script still starts from a fresh checkout's
+# code root. A checkout that is already a home is neither checked nor touched.
+test_scripts_cannot_leave_a_code_root_home_behind() {
+  local tmp repo jobs rc out script
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/fm-test-run-home-guard.XXXXXX")
+  # The runner names its code root as pwd prints it.
+  tmp=$(cd "$tmp" && pwd)
+  repo="$tmp/repo"
+  init_changed_fixture_repo "$repo"
+  # fm-cd-pretool-check is proven isolated (concurrent under auto); the other
+  # two run in the serial tail after it.
+  cat >"$repo/tests/fm-cd-pretool-check.test.sh" <<'SH'
+#!/usr/bin/env bash
+mkdir -p "$(cd "$(dirname "$0")/.." && pwd)/state"
+echo "ok - leaks a code-root home"
+SH
+  cat >"$repo/tests/fm-pr-merge.test.sh" <<'SH'
+#!/usr/bin/env bash
+if [ -e "$(cd "$(dirname "$0")/.." && pwd)/state" ]; then
+  echo present >"$FM_TEST_HOME_GUARD_SEEN"
+else
+  echo absent >"$FM_TEST_HOME_GUARD_SEEN"
+fi
+echo "ok - reads the code root"
+SH
+  cat >"$repo/tests/fm-backend-orca.test.sh" <<'SH'
+#!/usr/bin/env bash
+echo "ok - leaves the code root alone"
+SH
+  chmod +x "$repo/tests/fm-cd-pretool-check.test.sh" "$repo/tests/fm-pr-merge.test.sh" \
+    "$repo/tests/fm-backend-orca.test.sh"
+
+  for jobs in 1 auto; do
+    rm -rf "$repo/state" "$tmp/seen"
+    if [ "$jobs" = 1 ]; then
+      set -- --jobs 1
+    else
+      set --
+    fi
+    rc=0
+    (cd "$repo" && FM_TEST_HOME_GUARD_SEEN="$tmp/seen" bin/fm-test-run.sh \
+        tests/fm-cd-pretool-check.test.sh tests/fm-pr-merge.test.sh tests/fm-backend-orca.test.sh "$@") \
+      >"$tmp/run-$jobs.out" 2>&1 || rc=$?
+    out=$(cat "$tmp/run-$jobs.out")
+    [ "$rc" -ne 0 ] || fail "a run whose script left a code-root home behind passed (jobs=$jobs): $out"
+    assert_contains "$out" "not ok - tests/fm-cd-pretool-check.test.sh left $repo/state behind" \
+      "the leaking script was not named (jobs=$jobs)"
+    printf '%s\n' "$out" | grep -E '^FM_TEST_END .* tests/fm-cd-pretool-check.test.sh exit=1 ' >/dev/null \
+      || fail "the leaking script did not record exit 1 (jobs=$jobs): $out"
+    for script in fm-pr-merge.test.sh fm-backend-orca.test.sh; do
+      printf '%s\n' "$out" | grep -E "^FM_TEST_END .* tests/$script exit=0 " >/dev/null \
+        || fail "a script that left no home behind was failed (jobs=$jobs): $out"
+    done
+    [ "$(cat "$tmp/seen" 2>/dev/null)" = absent ] \
+      || fail "a later script still saw the leaked code-root home (jobs=$jobs): $(cat "$tmp/seen" 2>/dev/null)"
+    [ ! -e "$repo/state" ] || fail "the leaked code-root home was left in place (jobs=$jobs)"
+  done
+
+  # A checkout that is already a home keeps its state and is not judged by it.
+  rm -rf "$repo/state"
+  mkdir -p "$repo/state"
+  : >"$repo/state/keep"
+  rc=0
+  (cd "$repo" && FM_TEST_HOME_GUARD_SEEN="$tmp/seen" bin/fm-test-run.sh --jobs 1 \
+      tests/fm-cd-pretool-check.test.sh tests/fm-pr-merge.test.sh) >"$tmp/run-home.out" 2>&1 || rc=$?
+  out=$(cat "$tmp/run-home.out")
+  [ "$rc" -eq 0 ] || fail "a run in a checkout that is already a home failed: $out"
+  assert_not_contains "$out" "behind" "a checkout that is already a home was judged by its own state"
+  [ -e "$repo/state/keep" ] || fail "the runner touched a checkout's existing home state"
+
+  rm -rf "$tmp"
+  pass "a script that leaves a code-root home behind is failed and the directory removed; an existing home is untouched"
+}
+
 test_family_proofs_run_in_separate_concurrent_phases() {
   local tmp repo script
   tmp=$(mktemp -d "${TMPDIR:-/tmp}/fm-test-run-family-phases.XXXXXX")
@@ -3014,6 +3090,7 @@ fm_test_run_cases \
   test_script_list_uses_bounded_automatic_concurrency \
   test_every_script_gets_a_private_tmpdir \
   test_non_herdr_scripts_cannot_reach_the_real_herdr \
+  test_scripts_cannot_leave_a_code_root_home_behind \
   test_family_proofs_run_in_separate_concurrent_phases \
   test_empty_selection_emits_summary \
   test_timing_markers_and_json \
