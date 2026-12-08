@@ -1114,6 +1114,7 @@ test_stalled_liveness_read_is_bounded_and_scan_progresses() {
   cat > "$WORLD/fakebin/fm-crew-state.sh" <<'SH'
 #!/usr/bin/env bash
 if [ "$1" = a ]; then
+  [ ! -e "$(dirname "$0")/stall-a-state" ] || sleep 30
   sleep 1
   printf 'state: failed · source: fake\n'
 else
@@ -1132,9 +1133,14 @@ SH
   elapsed=$(( $(date +%s) - started ))
   [ "$elapsed" -le 4 ] || fail "stalled liveness read exceeded aggregate scan budget (${elapsed}s)"
 
+  # The liveness read is shared by every child, so the probe for resumption
+  # stalls only a's state read: a scan that restarted at a would spend the whole
+  # budget there, and the production budget leaves b's own reads room on a
+  # loaded host where a two-second budget did not.
   rm -f "$WORLD/fakebin/stall"
+  : > "$WORLD/fakebin/stall-a-state"
   write_child "$MAIN" b 'done: green'
-  FM_INACTIVE_RECONCILE_BUDGET_SECS=2 run_reconcile "$MAIN" --startup
+  FM_INACTIVE_RECONCILE_BUDGET_SECS=10 run_reconcile "$MAIN" --startup
   grep -Fq 'child=b state=done' "$MAIN/state/.wake-queue" \
     || fail "next bounded scan did not resume with the following child"
   pass "stalled liveness reads are bounded without starving later children"

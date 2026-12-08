@@ -177,6 +177,7 @@ test_non_gnu_timeout_falls_back_to_perl_before_escalating() {
 #!/usr/bin/env perl
 use strict;
 use warnings;
+BEGIN { exit 0 if ($ARGV[0] // '') eq '--warm' }
 $SIG{INT} = sub {
   open my $int_file, '>', "$ENV{FM_HOME}/int-received" or die "open INT marker: $!";
   close $int_file;
@@ -199,6 +200,10 @@ END {
 sleep 20;
 PL
   chmod +x "$home/root/bin/fm-watch-checkpoint.sh" "$home/root/bin/fm-watch.sh"
+  # A freshly written executable's first run on macOS can outlast the one-second
+  # bound, so the INT would land before the stub installs its handler; run it once
+  # now so the checkpoint starts a warm stub.
+  "$home/root/bin/fm-watch.sh" --warm
 
   status=0
   PATH="$fallback_bin" FM_HOME="$home" FM_POLL=1 FM_SIGNAL_GRACE=1 FM_WATCHER_CLEANUP_LOCK_BOUND=8 \
