@@ -155,6 +155,9 @@ SH
       ;;
   esac
   chmod +x "$dir/bin/fm-watch-arm.sh"
+  # A park bounded by FM_AGY_PARK_TIMEOUT stops an arm that has not started,
+  # and a new executable's first run can take longer than that budget.
+  fm_test_warm_stub "$dir/bin/fm-watch-arm.sh"
 }
 
 # A supervision host fixture standing in for bin/fm-supervision-host.sh: it
@@ -553,6 +556,33 @@ test_turnend_guard_agy_async_rewake() {
   assert_contains "$(printf '%s' "$out1" | jq -r '.reason // empty')" "signal: state/task1.status" "the default park must deliver the wake as a follow-up turn"
   [ ! -s "$dir/state/sent" ] || fail "without config/agy-async the hook must not use the async channel"
   pass "fm-turnend-guard-agy: async rewake opts in via config/agy-async, registers once, ends turns at once, and defaults to synchronous park"
+}
+
+# A stopper TERMs the rewaker once and waits, so it must stop while it waits on
+# its arm rather than after its current poll pause, stopping that arm and
+# dropping its claim; a TERM trap body promised neither (the stop-signal comment
+# in bin/fm-agy-rewake.sh). The poll pause is held past the exit wait.
+test_agy_rewake_term_stops_a_run_blocked_in_a_child() {
+  local dir owner pid
+  dir=$(make_primary_dir "$TMP_ROOT/rewake-term")
+  write_async_fixtures "$dir"
+  mkdir -p "$dir/fakebin" "$dir/held"
+  /bin/sleep "$FM_TEST_STUB_MAX_BLOCK_SECONDS" &
+  owner=$!
+  printf '%s\n' "$owner" > "$dir/state/.lock"
+  printf 'conversation=c-term\n' > "$dir/state/.agy-rewake-channel"
+  fm_test_hold_child "$dir/fakebin" sleep /bin/sleep "$dir/held" 1
+  PATH="$dir/fakebin:$PATH" FM_HOME="$dir" FM_AGY_REWAKE_POLL=1 \
+    fm_test_pid_exec "$dir/held/pid" "$dir/bin/fm-agy-rewake.sh" run "$owner" c-term > "$dir/held/out" 2>&1 &
+  pid=$!
+  fm_test_term_mid_child "$pid" "$dir/held" "rewake-term"
+  kill -TERM "$owner" 2>/dev/null || true
+  expect_code 143 "$FM_TEST_TERM_RC" "rewake-term: a TERMed rewaker must exit 143"
+  assert_absent "$dir/state/.agy-rewake.pid" "rewake-term: a stopped rewaker kept its claim"
+  set -- "$dir"/state/.agy-rewake-output.*
+  [ ! -e "$1" ] || fail "rewake-term: a stopped rewaker left its arm output"
+  ! pgrep -f "$dir/bin/fm-watch-arm.sh" >/dev/null || fail "rewake-term: a stopped rewaker left its arm running"
+  pass "fm-agy-rewake: a TERM stops a run waiting on its arm without waiting on its poll pause"
 }
 
 test_turnend_guard_agy_async_rewake_delivery_retry_and_exhaustion() {
@@ -1012,6 +1042,7 @@ fm_test_run \
   test_turnend_guard_agy_loop_ceiling \
   test_turnend_guard_agy_supersession \
   test_turnend_guard_agy_async_rewake \
+  test_agy_rewake_term_stops_a_run_blocked_in_a_child \
   test_turnend_guard_agy_async_rewake_delivery_retry_and_exhaustion \
   test_turnend_guard_agy_async_rewake_delivers_last_procevent_result \
   test_turnend_guard_agy_async_rewake_host_mode \

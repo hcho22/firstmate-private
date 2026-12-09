@@ -657,6 +657,10 @@ test_stopfailure_paced_rewake_honors_afk_and_need_after_wait() {
     dir=$(make_primary_dir "$TMP_ROOT/stopfailure-wait-$case_name")
     : > "$dir/state/task.meta"
     write_arm_fixture "$dir" actionable
+    # The cooldown starts at the marker, so the hook and arm copies must pay
+    # macOS's first-run check before it: cold, they used it all up when this
+    # case ran first in its file, and the hook rewoke before the gate changed.
+    fm_test_warm_stub "$dir/bin/fm-claude-stop-autoarm.sh" "$dir/bin/fm-watch-arm.sh"
     : > "$dir/state/.claude-autoarm-stopfailure-rewake"
     rcfile="$dir/hook-rc"
     ( FM_CLAUDE_STOPFAILURE_REWAKE_COOLDOWN=5 run_autoarm "$dir" "$fail_payload" >/dev/null 2>&1; echo "$?" > "$rcfile" ) &

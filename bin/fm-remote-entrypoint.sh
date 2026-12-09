@@ -22,16 +22,16 @@
 #
 # A staged job whose caller goes away is cancelled rather than abandoned: any
 # exit after staging and before the published result marks the job cancelled
-# (signal traps cover a delivered HUP/TERM/PIPE/INT, and the exit trap covers a
-# failed bounded wait), and while waiting this process probes its parent about
-# once per second, so an ssh channel that dies without delivering any signal -
-# sshd exiting and reparenting this process - also cancels the job. The worker
-# then skips or stops the cancelled job instead of running it to completion for
-# nobody.
+# (the exit trap covers a delivered HUP or TERM and a failed bounded wait, and
+# signal traps route PIPE and INT through it), and while waiting this process
+# probes its parent about once per second, so an ssh channel that dies without
+# delivering any signal - sshd exiting and reparenting this process - also
+# cancels the job. The worker then skips or stops the cancelled job instead of
+# running it to completion for nobody.
 set -eu
 
 PROTOCOL=1
-DOCTOR_SHA256=d2db6ef88c0e99e626443e8b2aeb6cfcef414f832453acb3de8ed9327982380c
+DOCTOR_SHA256=cd9466177f6a068340bf490fafefa602229d848bf6f4fcf9d2efb85e5b47cd80
 REAL_SOURCE=$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "${BASH_SOURCE[0]}" 2>/dev/null) ||
   REAL_SOURCE=$(realpath "${BASH_SOURCE[0]}" 2>/dev/null) ||
   REAL_SOURCE=${BASH_SOURCE[0]}
@@ -108,11 +108,15 @@ entrypoint_cleanup() {
     fm_remote_job_cancel "$ACCOUNT_HOME" "$JOB_ID" 2>/dev/null || true
   fi
 }
+# HUP and TERM keep bash's native fatal-signal handling, which runs the cleanup
+# through the EXIT trap and then ends this process by that signal, so OpenSSH
+# reports the stop as unknown completion (255) rather than an exit status; a
+# trap body is not reliable for them (watcher_stop_signals in bin/fm-watch.sh
+# owns why). INT keeps its trap because bash ignores a direct SIGINT while a
+# child runs.
 trap entrypoint_cleanup EXIT
-trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 141' PIPE
-trap 'exit 143' TERM
 
 decode_text "remote root" "$2" "$TMP/root"
 decode_text "remote home" "$3" "$TMP/home"

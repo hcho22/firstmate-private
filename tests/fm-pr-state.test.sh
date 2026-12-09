@@ -321,7 +321,41 @@ test_refusals_exit_nonzero() {
   pass "argument and lookup refusals exit nonzero"
 }
 
+# A TERM must stop the read rather than remove its temporary file and carry on
+# (the stop-signal comment in bin/fm-pr-state.sh). The fake gh TERMs the script
+# while it reads the required checks; no later forge read may follow.
+test_term_stops_the_read() {
+  local dir pid rc=0
+  dir="$TMP_ROOT/term"
+  mkdir -p "$dir/fakebin" "$dir/tmp"
+  cat > "$dir/fakebin/gh" <<SH
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >> $(printf %q "$dir/calls")
+case "\$*" in
+  "pr checks "*--required*)
+    if mkdir $(printf %q "$dir/termed") 2>/dev/null; then
+      kill -TERM "\$(cat $(printf %q "$dir/pid"))"
+    fi
+    ;;
+esac
+exec bash $(printf %q "$FAKEBIN/gh") "\$@"
+SH
+  chmod +x "$dir/fakebin/gh"
+  TMPDIR="$dir/tmp" PATH="$dir/fakebin:$FAKEBIN:$PATH" \
+    fm_test_pid_exec "$dir/pid" "$SCRIPT" https://github.com/o/r/pull/7 > "$dir/out" 2>&1 &
+  pid=$!
+  wait "$pid" || rc=$?
+  [ -d "$dir/termed" ] || fail "term-read: the fixture never reached the required-checks read"
+  expect_code 143 "$rc" "term-read: a TERMed read must exit 143: $(cat "$dir/out")"
+  if grep -v -- --required "$dir/calls" | grep -q '^pr checks '; then
+    fail "term-read: the read carried on to the reported checks after the TERM"
+  fi
+  [ -z "$(ls -A "$dir/tmp")" ] || fail "term-read: the stopped read left a temporary file: $(ls -A "$dir/tmp")"
+  pass "a TERM stops the read and removes its temporary file instead of carrying on"
+}
+
 test_clean_pr_is_silent_and_ignores_skipped_checks
+test_term_stops_the_read
 test_terminal_state_is_the_whole_report
 test_draft_is_a_blocker
 test_stale_blocking_reviews_explain_a_blocking_decision

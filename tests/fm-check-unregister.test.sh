@@ -193,6 +193,30 @@ test_unsafe_hardlink_or_symlink_is_refused() {
   pass "hard-linked or symlinked artifacts are refused and left in place"
 }
 
+# A stopper TERMs a script once and waits, so a registration must stop while its
+# current child runs, remove its staged trust record, and never carry on to
+# publish it; a TERM trap body removed the record and then went on (the
+# stop-signal comment in bin/fm-check-register.sh). The staged record's chmod
+# is held past the exit wait.
+test_term_stops_a_registration_mid_child() {
+  local home pid
+  home=$(make_home register-term)
+  mkdir -p "$home/held" "$home/fakebin"
+  printf "printf 'custom-ready\\\\n'\n" > "$home/state/t1.check.sh"
+  chmod 0700 "$home/state/t1.check.sh"
+  fm_test_hold_child "$home/fakebin" chmod "$(command -v chmod)" "$home/held" '0600*'
+  PATH="$home/fakebin:$PATH" FM_HOME="$home" \
+    fm_test_pid_exec "$home/held/pid" "$REGISTER" t1 > "$home/held/out" 2>&1 &
+  pid=$!
+  fm_test_term_mid_child "$pid" "$home/held" "register-term"
+  expect_code 143 "$FM_TEST_TERM_RC" "register-term: a TERMed registration must exit 143"
+  assert_absent "$home/state/t1.check-trust" "register-term: a stopped registration still published its trust record"
+  set -- "$home"/state/.fm-custom-check-trust.*
+  [ ! -e "$1" ] || fail "register-term: a stopped registration left its staged trust record"
+  pass "a TERM stops a registration mid-child and removes its staged trust record"
+}
+
 test_empty_id_and_empty_state_refuse_without_stray_rm
 test_happy_path_removes_only_check_and_trust
 test_unsafe_hardlink_or_symlink_is_refused
+test_term_stops_a_registration_mid_child

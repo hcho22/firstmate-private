@@ -1382,7 +1382,36 @@ EOF
   pass "a cwd .tasks.toml for another backend does not redirect a markdown handoff"
 }
 
+# A stopper TERMs a script once and waits, so a handoff waiting for the
+# secondmate registry lock must stop inside that wait rather than after its
+# current child; a TERM trap body promised neither (the stop-signal comment in
+# bin/fm-backlog-handoff.sh). The lock-poll sleep is held past the exit wait.
+test_term_stops_a_handoff_blocked_in_a_child() {
+  local home="$TMP_ROOT/term-main" sub="$TMP_ROOT/term-sub" held="$TMP_ROOT/term-held" holder pid
+  setup_homes "$home" "$sub"
+  mkdir -p "$sub/state" "$sub/data" "$held/fakebin"
+  printf '## Queued\n- [ ] term-item - routed while stopped (repo: alpha)\n\n## Done\n' > "$home/data/backlog.md"
+  printf '## Queued\n\n## Done\n' > "$sub/data/backlog.md"
+  cp "$home/data/backlog.md" "$held/backlog.before"
+  holder=$(fm_test_foreign_lock_holder "$home/state/.secondmate-registry.lock") \
+    || fail "handoff-term: could not hold the registry lock"
+  fm_test_hold_child "$held/fakebin" sleep /bin/sleep "$held" 0.1
+  FM_HOME="$home" FM_ROOT_OVERRIDE="$ROOT" PATH="$held/fakebin:$PATH" \
+    fm_test_pid_exec "$held/pid" "$ROOT/bin/fm-backlog-handoff.sh" design term-item > "$held/out" 2>&1 &
+  pid=$!
+  fm_test_term_mid_child "$pid" "$held" "handoff-term"
+  kill -TERM "$holder" 2>/dev/null || true
+  expect_code 143 "$FM_TEST_TERM_RC" "handoff-term: a TERMed handoff must exit 143"
+  cmp -s "$held/backlog.before" "$home/data/backlog.md" \
+    || fail "handoff-term: a stopped handoff still changed the sender backlog"
+  assert_no_grep 'term-item' "$sub/data/backlog.md" "handoff-term: a stopped handoff still delivered the item"
+  [ "$(cat "$home/state/.secondmate-registry.lock/pid")" = "$holder" ] \
+    || fail "handoff-term: the stopped handoff disturbed the foreign registry lock holder"
+  pass "a TERM stops a handoff waiting on the registry lock without waiting on its child"
+}
+
 test_handoff_wakes_live_local_receiver
+test_term_stops_a_handoff_blocked_in_a_child
 test_cwd_tasks_toml_does_not_redirect_handoff
 test_failed_wake_retries_when_the_item_is_already_present
 test_known_receiver_failure_remains_retryable_after_grace

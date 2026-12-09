@@ -306,8 +306,13 @@ cmd_run() {
   fm_session_pid_valid "$RUN_LOCK_PID" || exit 2
   RUN_LOCK_IDENTITY=$(fm_session_pid_identity "$RUN_LOCK_PID" 2>/dev/null) || exit 2
   [ -n "$RUN_LOCK_IDENTITY" ] || exit 2
+  # HUP and TERM keep bash's native fatal-signal handling, which runs
+  # run_cleanup through the EXIT trap and then ends the rewaker by that signal;
+  # a trap body is not reliable for them (watcher_stop_signals in
+  # bin/fm-watch.sh owns why). Nothing reads a detached run's status. INT keeps
+  # its trap because bash ignores a direct SIGINT while a child runs.
   trap run_cleanup EXIT
-  trap 'exit 0' HUP INT TERM
+  trap 'exit 0' INT
   claim_pidfile || exit 1
   log "run: started pid=$$ lock_pid=$RUN_LOCK_PID"
 

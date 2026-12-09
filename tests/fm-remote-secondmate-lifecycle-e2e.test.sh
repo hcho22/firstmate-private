@@ -1360,7 +1360,9 @@ tabs_before=$(grep -c '^tab create' "$HERDR_LOG" || true)
 # FM_SECONDMATE_LIVENESS_TIMEOUT, and either outcome wakes and exits the
 # watcher. The leg waits for that same bound plus probe headroom on the wall
 # clock, so a slow runner cannot fail a relaunch the watcher still accepts.
-watch_relaunch_timeout=120
+# The relaunch pushes the inherited payload one item at a time through the fake
+# transport, which took 160s on a loaded host, so the bound leaves room for that.
+watch_relaunch_timeout=300
 # exec keeps $! the watcher itself rather than the function's subshell, so a
 # kill reaches the process that probes and writes into the fixture root.
 FM_STATE_OVERRIDE="$WATCH_STATE" FM_SECONDMATE_LIVENESS_SECS=1 FM_POLL=1 \

@@ -2489,10 +2489,11 @@ RUN_SENTINEL_PID=
 # aimed at the runner does not take it too, notices the runner's exit as its own
 # reparenting rather than by polling a pid that could be reused, and holds none
 # of the runner's output streams, so a caller reading them to the end is never
-# kept waiting on it.
+# kept waiting on it. cleanup_run stops it with TERM, so it restores TERM's
+# default rather than keep one ignored by whatever started the runner.
 start_run_sentinel() {
   [ "$REAPER" -eq 1 ] && command -v perl >/dev/null 2>&1 || return 0
-  perl -e 'setpgrp(0, 0); my $parent = getppid(); select(undef, undef, undef, 0.5) while getppid() == $parent; exec @ARGV or exit 127' \
+  perl -e '$SIG{TERM} = "DEFAULT"; setpgrp(0, 0); my $parent = getppid(); select(undef, undef, undef, 0.5) while getppid() == $parent; exec @ARGV or exit 127' \
     "$ROOT/bin/fm-test-run-reap.sh" --run "$RUN_TMP" </dev/null >/dev/null 2>&1 &
   RUN_SENTINEL_PID=$!
 }
@@ -2790,10 +2791,13 @@ bounded_script_command() {
 # command in its own process group, recording the group id in
 # <work>/script.pgid, under the per-script bound when there is one.
 # The runner starts it as a background job, and a non-interactive shell starts
-# background jobs with INT and QUIT ignored, which a script would inherit and
-# could not trap. Their defaults are restored first, so a script sees the
-# dispositions it would have run directly; it sits in its own process group, so
-# a terminal's Ctrl-C still reaches only the runner, which stops it.
+# background jobs with INT and QUIT ignored; a runner started under nohup, or by
+# any parent that ignores them, passes HUP and TERM on ignored as well. A script
+# would inherit those and could neither trap nor reset them, so a suite that
+# stops what it started by one of these signals would wait on a process that
+# never sees it. Their defaults are restored first; the script sits in its own
+# process group, so a terminal's Ctrl-C still reaches only the runner, which
+# stops it.
 script_group_command() {
   local bound=$1 out=$2 work=$3
   # Read by fm-timeout-lib.sh's runners, never exported to the script.
@@ -2801,7 +2805,7 @@ script_group_command() {
   shift 3
   if command -v perl >/dev/null 2>&1; then
     # shellcheck disable=SC2016 # Perl code, not shell expansion.
-    set -- perl -e '$SIG{INT} = $SIG{QUIT} = "DEFAULT"; exec @ARGV or exit 127' "$@"
+    set -- perl -e '$SIG{$_} = "DEFAULT" for qw(HUP INT QUIT TERM); exec @ARGV or exit 127' "$@"
   fi
   if [ "$bound" -gt 0 ]; then
     bounded_script_command "$bound" "$out" "$@"

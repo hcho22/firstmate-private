@@ -105,8 +105,35 @@ test_secondmate_home_publishes_the_ready_line() {
   pass "fm-review-check: a secondmate home publishes the child's review-ready line to the parent channel"
 }
 
+# A stopper TERMs a script once and waits, so a record waiting for the task's
+# metadata lock must stop inside that wait rather than after its current child;
+# a TERM trap body promised neither (the stop-signal comment in
+# bin/fm-review-check.sh). The lock-poll sleep is held past the exit wait.
+test_term_stops_a_record_blocked_in_a_child() {
+  local holder pid
+  fixture term forge=external
+  mkdir -p "$TMP_ROOT/term/fakebin" "$TMP_ROOT/term/held"
+  cp "$META" "$TMP_ROOT/term/meta.before"
+  holder=$(fm_test_foreign_lock_holder "$HOME_DIR/state/.meta-t1.lock") \
+    || fail "review-check-term: could not hold the task metadata lock"
+  fm_test_hold_child "$TMP_ROOT/term/fakebin" sleep /bin/sleep "$TMP_ROOT/term/held" 0.1
+  PATH="$TMP_ROOT/term/fakebin:$PATH" FM_HOME="$HOME_DIR" FM_STATE_OVERRIDE="$HOME_DIR/state" \
+    FM_CONFIG_OVERRIDE="$HOME_DIR/config" \
+    fm_test_pid_exec "$TMP_ROOT/term/held/pid" "$CHECK" t1 "$URL" > "$TMP_ROOT/term/out" 2>&1 &
+  pid=$!
+  fm_test_term_mid_child "$pid" "$TMP_ROOT/term/held" "review-check-term"
+  kill -TERM "$holder" 2>/dev/null || true
+  expect_code 143 "$FM_TEST_TERM_RC" "review-check-term: a TERMed record must exit 143"
+  cmp -s "$TMP_ROOT/term/meta.before" "$META" \
+    || fail "review-check-term: a stopped record still changed the task metadata"
+  [ "$(cat "$HOME_DIR/state/.meta-t1.lock/pid")" = "$holder" ] \
+    || fail "review-check-term: the stopped record disturbed the foreign lock holder"
+  pass "fm-review-check: a TERM stops a record waiting on the task lock without waiting on its child"
+}
+
 test_records_one_review_and_no_watch
 test_refusals
 test_secondmate_home_publishes_the_ready_line
+test_term_stops_a_record_blocked_in_a_child
 
 echo "# all fm-review-check tests passed"

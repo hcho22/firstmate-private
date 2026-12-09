@@ -993,10 +993,13 @@ fm_afk_launch_main() {
   # window where a signal terminates this process by default action and leaks
   # the lock directory, which then blocks the next away-mode launch until the
   # stale-owner reclaim path clears it. fm_afk_launch_lock_release only removes
-  # a lock this process owns, so arming it before acquisition is safe.
+  # a lock this process owns, so arming it before acquisition is safe. HUP and
+  # TERM keep bash's native fatal-signal handling, which runs that release
+  # through the EXIT trap and then ends the launch by that signal; a trap body
+  # is not reliable for them (watcher_stop_signals in bin/fm-watch.sh owns why).
+  # INT keeps its trap because bash ignores a direct SIGINT while a child runs.
   trap fm_afk_launch_lock_release EXIT
   trap 'exit 130' INT
-  trap 'exit 143' TERM
   fm_afk_launch_lock_acquire || return 1
   case "${1:-start}" in
     enter) shift; fm_afk_launch_enter "$@" ;;
