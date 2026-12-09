@@ -302,7 +302,7 @@ lease_pe "$LEASE_INHERITED" register leaseplain lease-inherited-src -- \
   "$STARTED_BLOCKER" "$TMP_ROOT/lease-inherited.started" /bin/sleep 30 >/dev/null
 wait_stale_lease "$LEASE_INHERITED" || fail "the inherited caller fixture lease never expired"
 lease_before=$(cat "$LEASE_INHERITED/state/procevent/.owner-lease")
-FM_PROCEVENT_IN_RUNNER=1 lease_pe "$LEASE_INHERITED" ensure-listening lease-inherited-src \
+FM_PROCEVENT_IN_RUNNER=1 FM_PROCEVENT_LAUNCH_CONFIRM_SECONDS=2 lease_pe "$LEASE_INHERITED" ensure-listening lease-inherited-src \
   > "$TMP_ROOT/lease-inherited.out" 2>&1 || true
 [ "$(cat "$LEASE_INHERITED/state/procevent/.owner-lease")" = "$lease_before" ] \
   || fail "a runner descendant refreshed the owning lease at detached launch"
