@@ -23,11 +23,11 @@
 # A staged job whose caller goes away is cancelled rather than abandoned: any
 # exit after staging and before the published result marks the job cancelled
 # (the exit trap covers a delivered HUP or TERM and a failed bounded wait, and
-# signal traps route PIPE and INT through it), and while waiting this process probes its parent about
-# once per second, so an ssh channel that dies without delivering any signal -
-# sshd exiting and reparenting this process - also cancels the job. The worker
-# then skips or stops the cancelled job instead of running it to completion for
-# nobody.
+# signal traps route PIPE and INT through it), and while waiting this process
+# probes its parent about once per second, so an ssh channel that dies without
+# delivering any signal - sshd exiting and reparenting this process - also
+# cancels the job. The worker then skips or stops the cancelled job instead of
+# running it to completion for nobody.
 set -eu
 
 PROTOCOL=1
