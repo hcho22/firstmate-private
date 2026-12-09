@@ -1,0 +1,2 @@
+failing launch window=2 rc=1 elapsed=4s :: reconciled: published=0 started=0 stopped=0 uncertain=0 failed=1
+failing launch window=60 rc=1 elapsed=63s :: reconciled: published=0 started=0 stopped=0 uncertain=0 failed=1

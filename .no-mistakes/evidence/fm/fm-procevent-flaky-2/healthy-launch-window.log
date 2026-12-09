@@ -1,0 +1,4 @@
+window='default(3)' rc=0 elapsed=5s :: reconciled: published=0 started=1 stopped=0 uncertain=0 failed=0
+window='60' rc=0 elapsed=3s :: reconciled: published=0 started=1 stopped=0 uncertain=0 failed=0
+window='090' rc=0 elapsed=3s :: reconciled: published=0 started=1 stopped=0 uncertain=0 failed=0
+load: 16:13  up 7 days,  5:32, 5 users, load averages: 393.13 207.73 122.31
