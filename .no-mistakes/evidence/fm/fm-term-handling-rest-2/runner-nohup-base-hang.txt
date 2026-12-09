@@ -1,0 +1,4 @@
+[base] after 5 minutes the runner (pid 78665) is still waiting on its TERM-ignoring reap sentinel:
+  PID  PPID STAT ELAPSED COMMAND
+78665 78663 S      05:11 bash bin/fm-test-run.sh --jobs 1 tests/fm-stop-trap-fixture.test.sh
+79204 78665 S      05:09 perl -e setpgrp(0, 0); my $parent = getppid(); select(undef, undef, undef, 0.5) while getppid() == $parent; exec @ARGV or exit 127 /tmp/fmrun.1r5x/repo/bin/fm-test-run-reap.sh --run /var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T//fm-test-run.hPyT1F

@@ -1,0 +1,12 @@
+host: GNU bash, version 3.2.57(1)-release (x86_64-apple-darwin25)
+[base-2dbecc5f] fm-check-register.sh: one TERM while chmod child blocked (30s)
+[base-2dbecc5f]   exit=1  seconds_to_exit=29.78  held_child_still_running_at_exit=no
+[base-2dbecc5f]   published trust record: absent
+[base-2dbecc5f]   leftover staged files: 0
+[base-2dbecc5f]   script output: mv: rename /tmp/fm-term-reg.CQNGHb/home/state/.fm-custom-check-trust.9312o9 to /tmp/fm-term-reg.CQNGHb/home/state/t1.check-trust: No such file or directory 
+/Users/hcho/.no-mistakes/evidence/01M9BRZGD5DB0WB5GAMHVNQ1TJ/drivers/term-register.sh: line 23: 89912 Terminated: 15          PATH="$w/fakebin:$PATH" FM_HOME="$w/home" "$tree/bin/fm-check-register.sh" t1 > "$w/out" 2>&1
+[target-0816277d] fm-check-register.sh: one TERM while chmod child blocked (30s)
+[target-0816277d]   exit=143  seconds_to_exit=.02  held_child_still_running_at_exit=yes
+[target-0816277d]   published trust record: absent
+[target-0816277d]   leftover staged files: 0
+[target-0816277d]   script output: 

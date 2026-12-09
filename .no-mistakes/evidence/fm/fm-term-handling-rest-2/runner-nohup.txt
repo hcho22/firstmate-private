@@ -1,0 +1,16 @@
+===== [base] runner started with HUP and TERM ignored =====
+fm-test-run: test runtime python3=/usr/local/bin/python3.11
+fm-test-run: test runtime node=/usr/local/bin/node
+ok - the script trapped INT
+ok - the script trapped QUIT
+FM_TEST_END 2026-12-08T21:36:46Z tests/fm-stop-trap-fixture.test.sh exit=1 duration_ms=7551 gate_skip=false
+[base] runner rc=1
+===== [target] runner started with HUP and TERM ignored =====
+fm-test-run: test runtime python3=/usr/local/bin/python3.11
+fm-test-run: test runtime node=/usr/local/bin/node
+ok - the script trapped INT
+ok - the script trapped QUIT
+ok - the script trapped HUP
+ok - the script trapped TERM
+FM_TEST_END 2026-12-08T21:41:50Z tests/fm-stop-trap-fixture.test.sh exit=0 duration_ms=2516 gate_skip=false
+[target] runner rc=0

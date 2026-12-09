@@ -1,0 +1,4 @@
+[base] one TERM to fm-lock.sh blocked in its poll child: exited after 0s; harness-rc=1; session lock written: no; foreign claim holder intact: yes
+/Users/hcho/.no-mistakes/evidence/01M9BRZGD5DB0WB5GAMHVNQ1TJ/drivers/fm-lock-term.sh: line 7: 21715 Terminated: 15          /bin/sleep 600
+[target] one TERM to fm-lock.sh blocked in its poll child: exited after 1s; harness-rc=143; session lock written: no; foreign claim holder intact: yes
+/Users/hcho/.no-mistakes/evidence/01M9BRZGD5DB0WB5GAMHVNQ1TJ/drivers/fm-lock-term.sh: line 22: 40368 Terminated: 15          /bin/sleep 600

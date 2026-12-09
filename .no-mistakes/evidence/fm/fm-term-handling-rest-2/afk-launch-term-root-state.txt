@@ -1,0 +1,7 @@
+launch blocked in held child: yes; code-root state/ before TERM: present
+/Users/hcho/.no-mistakes/evidence/01M9BRZGD5DB0WB5GAMHVNQ1TJ/drivers/afk-launch-term-root-state.sh: line 22: 41175 Terminated: 15          ( PATH="$D/fakebin:$PATH" FM_HOME="$D/home" FM_STATE_OVERRIDE="$D/home/state" exec /bin/sh -c 'echo $$ > "$0"; exec bash -x "$@"' "$D/pid" "$R/bin/fm-afk-launch.sh" stop > "$D/out" 2>&1 )
+launch exit status after one TERM: 143
+code-root state/ after TERM: PRESENT
+--- xtrace lines after the TERM that touch a state path ---
+8:+++ cat /tmp/afkterm.AsRi/case/home/state/.afk-launch.lock/pid
+/Users/hcho/.no-mistakes/evidence/01M9BRZGD5DB0WB5GAMHVNQ1TJ/drivers/afk-launch-term-root-state.sh: line 27: 41124 Terminated: 15          /bin/sleep 300

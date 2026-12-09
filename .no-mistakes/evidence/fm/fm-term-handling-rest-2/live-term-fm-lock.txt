@@ -1,0 +1,6 @@
+[base-2dbecc5f] fm-lock.sh: one TERM while waiting on a foreign claim lock (poll sleep held 20s)
+[base-2dbecc5f]   exit=1  seconds_to_exit=19.60  held_child_still_running_at_exit=no
+[base-2dbecc5f]   session lock state/.lock written: no  foreign claim holder intact: yes
+[target-0816277d] fm-lock.sh: one TERM while waiting on a foreign claim lock (poll sleep held 20s)
+[target-0816277d]   exit=143  seconds_to_exit=.10  held_child_still_running_at_exit=yes
+[target-0816277d]   session lock state/.lock written: no  foreign claim holder intact: yes

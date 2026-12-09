@@ -1,0 +1,410 @@
+fm-test-run: test runtime python3=/usr/local/bin/python3.11
+fm-test-run: test runtime node=/usr/local/bin/node
+FM_TEST_BEGIN 2026-12-08T22:53:41Z tests/fm-watcher-lock.test.sh family=watcher-wake-lock expected_gate_skip=none
+FM_TEST_BEGIN 2026-12-08T22:53:41Z tests/fm-agy-primary.test.sh family=watcher-wake-lock expected_gate_skip=none
+1..21
+ok - .agents/hooks.json: valid JSON and hook commands resolve from both .agents/ and repo root
+warning: re-init: ignored --initial-branch=main
+ok - fm-sessionstart-agy: runs in primary and seeded secondmate homes, stands down with {} in crewmate worktree
+ok - fm-turnend-guard-agy: actionable arm close returns continue decision and resets turnend-blocks
+ok - fm-turnend-guard-agy: an opted-in home parks on the supervision host with the agy pin
+ok - fm-turnend-guard-agy: park timeout stops the arm and returns continue with [supervision-park]
+ok - fm-turnend-guard-agy: returns {} when the fleet is empty or a healthy watcher owns the home
+ok - fm-turnend-guard-agy: non-normal terminationReason values pass through with {}
+ok - fm-turnend-guard-agy: the loop ceiling notifies once while supervision is needed, then passes through
+ok - fm-turnend-guard-agy: superseded park owner returns {}
+ok - fm-turnend-guard-agy: async rewake opts in via config/agy-async, registers once, ends turns at once, and defaults to synchronous park
+ok - fm-agy-rewake: a TERM stops a run waiting on its arm without waiting on its poll pause
+ok - fm-turnend-guard-agy: async rewake retries transient send failures and surfaces exhausted failures with re-register recovery
+ok - fm-turnend-guard-agy: async rewake delivers the last process-event source's queued result
+ok - fm-turnend-guard-agy: host-mode async rewake keeps supervision with the verified agy owner
+ok - session-lock: agy host delegate requires config/agy-async and the registration secret, never the discoverable owner pid and identity alone
+ok - fm-turnend-guard --agy & fm-turnend-guard-agy: bounded repair nag blocks 3 times then fails open with {}
+ok - fm-turnend-guard-agy: a displaced session gets the stop-acting notice once as a continuation
+ok - fm-arm-pretool-check --agy: denies through the shared policy and allows ordinary commands
+warning: re-init: ignored --initial-branch=main
+ok - fm-cd-pretool-check --agy: denies persistent cd in primary, allows subshell cd, inert in worktree
+warning: re-init: ignored --initial-branch=main
+ok - fm-subagent-pretool-check --agy: denies invoke_subagent, allows observe-only tools, inert in worktree
+ok - session-lock & supervision model: agy ancestry, autoarm model, and supervision instructions verified
+FM_TEST_COMPLETE
+fm-test-run: after the script ended, stopped the processes still running in the script's process group 72825
+FM_TEST_END 2026-12-08T22:57:53Z tests/fm-agy-primary.test.sh exit=0 duration_ms=252313 gate_skip=false
+ok - disposable watcher refuses inherited state outside its marked lab
+ok - tombstone cleanup respects a live reaper and recovers a recycled reaper pid
+ok - wait deadline diagnoses and reaps a stopped test child without hanging
+ok - simultaneous watcher starts leave exactly one live process
+ok - fm_pid_identity real ps fallback is locale-invariant
+ok - fm_pid_identity is locale-invariant across LC_ALL/LC_TIME
+ok - fm_pid_identity ps fallback is terminal-width-invariant
+ok - /proc process identity ignores simulated btime changes
+ok - /proc process identity detects pid reuse
+ok - MSYS /proc process identity regression skipped on non-Windows host
+ok - killed watcher stale lock is reclaimed
+ok - dead watcher reclaim fails promptly when downtime marker cannot be published
+tests/fm-watcher-lock.test.sh: line 2907: 81768 Killed: 9               FM_STATE_OVERRIDE="$state" bash -c '
+    . "$1"
+    fm_lock_remove_path() {
+      if [ "$1" = "$STATE/.watch.lock" ]; then
+        kill -KILL "${BASHPID:-$$}"
+      fi
+      return 1
+    }
+    fm_lock_try_acquire "$2"
+  ' _ "$LIB" "$lockdir" > /dev/null 2>&1
+ok - stale watcher reclaim publishes durable recovery evidence before clear
+ok - live watcher lock with stale heartbeat is actionable
+ok - live watcher lock with a beacon past the hard bound is replaced, under it is still refused
+ok - a fresh watcher replaces a live holder whose pre-UTC-pin identity no longer recomputes, and the old holder stands down unsignalled
+ok - a replaced holder stands down cleanly even when its successor has already exited and released the lock
+ok - guard banner leads when down with pending wakes (repair-after-drain) and stays silent when live and fresh
+ok - concurrent fm_lock_try_acquire yields exactly one winner
+ok - dead-pid stale lock is reclaimed by a single acquirer
+ok - concurrent stale-lock steal yields exactly one winner
+ok - dead steal owner is reclaimed once without a nested steal marker
+ok - dead nested steal chain from an interrupted reclaim is recovered
+ok - a competing link reaper cannot remove the successor's steal mutex
+ok - a competing directory reaper cannot remove the successor's steal mutex
+ok - a steal mutex abandoned by this process does not block its own reclaim
+ok - a steal reap interrupted in this process is resumed from its own tombstone
+ok - live steal mutex is not reclaimed
+ok - live-held lock is not stolen
+ok - lock whose recorded holder pid was reused by a live process is reclaimed
+ok - live holder matching its recorded start time keeps its lock
+ok - lock whose recorded identity no longer recomputes is reclaimed without signalling its pid; a matching or unrecorded identity stays held
+ok - live supervise-daemon lock with a stale local-time identity and no start time is not reclaimed
+ok - dead real-directory primary and steal locks recover without leaked owners
+ok - a live nested owner blocks reclamation even in an old directory
+ok - unreapable real-directory locks refuse promptly naming the wedged path
+ok - inaccessible primary and steal directories refuse by name on both session claim paths
+ok - failed directory entry stays retriable after concurrent removal or replacement
+ok - ordinary wait keeps waiting until directory residue can be reclaimed
+ok - failed owner publication discards the staging directory
+ok - session-lock acquisition recovers directory residue and honors named refusal on both claim paths
+ok - a TERM stops a session-lock acquisition waiting on the claim lock without waiting on its child
+ok - empty mid-acquire lock keeps a minimum grace
+ok - late original claimant cannot claim a recreated lock
+ok - bounded wait earns one grace window for an unpublished-pid lock, still bounds a live holder
+ok - bounded deadline with an unpublished holder is retriable
+ok - bounded deadline with an exited holder is retriable
+ok - bounded deadline with a released lock is retriable
+ok - bounded deadline preserves the live holder advisory
+ok - bounded deadline rejects malformed pid data and non-directory locks
+ok - paused mid-acquire claimant backs off to active stealer
+ok - watch restart preserves recovery without signaling a reused pid
+ok - watch restart attaches to a verified healthy peer and later surfaces a successor gap
+ok - watcher self-evicts when the lock pid no longer names it
+ok - watcher exits 1 with its reason when its state directory is torn down and recreated during startup
+ok - arm turns clean self-eviction without a successor into a typed failure
+ok - arm attaches to a live fresh watcher and fails loudly when that cycle has no successor
+ok - attached arm signals record a classified lifecycle entry
+ok - arm: a TERM stops an arm without waiting on the child it is running, and its watcher still stops through cleanup
+ok - arm starts cleanly and resurfaces recovery after a dead-pid lock
+ok - arm cleans child watcher and temp output on HUP
+ok - arm defers TERM until startup watcher can run its lock cleanup
+ok - arm TERM waits out a stalled singleton claim past the deadline and leaves no lock evidence
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 74333.1796770686.cZQ7gr
+WARNING: queued wakes pending - drain them with bin/fm-wake-drain.sh before anything else.
+ok - arm propagates an immediate watcher wake before confirmation
+ok - arm attaches to a peer watcher after child stands down and surfaces a missing successor
+watcher: lock held by live pid 86782 but heartbeat is stale for 850057115s (>300s); inspect or stop that watcher before re-arming.
+ok - arm reports FAILED and exits non-zero when no fresh watcher can be confirmed
+ok - cycle-exit ledger links a verified successor and remains size-capped
+ok - arm confirms a watcher whose post-claim startup exceeds the legacy budget
+watcher: FAILED - startup lock /private/var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T/fm-test-run.msCrJo/w1/tmp/fm-watcher-lock-tests.sqf19I/arm-startup-lock-held/state/.wake-queue.lock held by live pid 41659
+ok - arm relays a live-holder startup-lock refusal and keeps the downtime drainable
+ok - staged-owner cleanup removes only unpublished empty or self-owned staging
+ok - staged-owner cleanup keeps a published owner reached through a symlinked path
+ok - startup cleanup waits for in-flight staging and publication, preserving foreign owners
+ok - a stop forced before the safe point waits for it and leaves no lock evidence
+ok - a watcher that cannot publish its identity exits through its cleanup
+/Users/hcho/.no-mistakes/worktrees/5e4a80ba0eae/01M9BRZGD5DB0WB5GAMHVNQ1TJ/bin/fm-watch-arm.sh: line 770: 75480 Terminated: 15          "$WATCH" > "$child_out"
+ok - SIGSTOP distinguishes live PID from stale beacon and termination records the exit class
+FM_TEST_END 2026-12-08T23:03:33Z tests/fm-watcher-lock.test.sh exit=0 duration_ms=592234 gate_skip=false
+FM_TEST_BEGIN 2026-12-08T23:03:33Z tests/fm-remote-inherit-generation.test.sh family=pure-contract-unit expected_gate_skip=none
+ok - older receiver generation usage refusal preserves inheritance at floor zero
+ok - missing sender counter recovers above the receiver under the sender transaction lock
+ok - lower, restored and same-generation conflicting sender counters recover
+ok - delayed older and conflicting same-generation payloads remain refused
+ok - racing pushes commit increasing generations through the shared sender transaction
+ok - a TERM stops a push waiting on its sends without waiting on its child, and removes its staging
+ok - malformed or unreadable generation state fails closed without changing inherited content
+FM_TEST_END 2026-12-08T23:04:36Z tests/fm-remote-inherit-generation.test.sh exit=0 duration_ms=61930 gate_skip=false
+FM_TEST_BEGIN 2026-12-08T23:04:36Z tests/fm-pr-state.test.sh family=pr-forge expected_gate_skip=none
+FM_TEST_BEGIN 2026-12-08T23:04:36Z tests/fm-check-unregister.test.sh family=pr-forge expected_gate_skip=none
+FM_TEST_BEGIN 2026-12-08T23:04:36Z tests/fm-pr-reviewers.test.sh family=pr-forge expected_gate_skip=none
+ok - empty id or missing state dir refuses loudly and never rms a stray path
+ok - happy path removes only the named check.sh and check-trust
+ok - hard-linked or symlinked artifacts are refused and left in place
+ok - a TERM stops a registration mid-child and removes its staged trust record
+FM_TEST_END 2026-12-08T23:04:55Z tests/fm-check-unregister.test.sh exit=0 duration_ms=18735 gate_skip=false
+ok - reviewer candidates use API-resolved logins and unique commits
+ok - author-only evidence produces no candidate and says why
+ok - argument and lookup refusals exit nonzero
+ok - a TERM stops the evidence read and removes its evidence file instead of carrying on
+FM_TEST_END 2026-12-08T23:05:00Z tests/fm-pr-reviewers.test.sh exit=0 duration_ms=23300 gate_skip=false
+ok - a passing required check and a skipped one leave nothing to report
+ok - a TERM stops the read and removes its temporary file instead of carrying on
+ok - a terminal pull request reports that state and nothing else
+ok - draft state blocks readiness
+ok - stale changes-requested verdicts explain a blocking review decision
+ok - approved PR ignores stale changes-requested history
+ok - current changes-requested review blocks readiness
+ok - a CHANGES_REQUESTED decision is always reported
+ok - the author's own review is never listed as a blocker
+ok - a pending approval is not reported as a blocker
+ok - required failure blocks readiness
+ok - given gh's sentence, an unreported required check is unconfirmed, other check lookup failures refuse
+ok - given gh's sentence, a head with no reported checks is unverified rather than ready
+ok - a failing reported check is shown when the base has no required checks
+ok - a pending reported check is shown when the base has no required checks, and a failed fallback read refuses
+ok - a protected base reports only required checks
+ok - help states what empty output means and what is out of scope
+ok - unknown and conflicting mergeability block readiness
+ok - argument and lookup refusals exit nonzero
+FM_TEST_END 2026-12-08T23:05:06Z tests/fm-pr-state.test.sh exit=0 duration_ms=29578 gate_skip=false
+FM_TEST_BEGIN 2026-12-08T23:05:06Z tests/fm-backlog-handoff.test.sh family=secondmate expected_gate_skip=none
+FM_TEST_BEGIN 2026-12-08T23:05:06Z tests/fm-remote-transport-lanes.test.sh family=secondmate expected_gate_skip=none
+FM_TEST_BEGIN 2026-12-08T23:05:06Z tests/fm-remote-doctor.test.sh family=secondmate expected_gate_skip=none
+ok - atomic sequence claims remain unique and reap only after expiry
+ok - lanes run homes concurrently while each home stays FIFO
+ok - same-home jobs staged in the same second execute in staging-sequence order
+ok - same-home sequence order follows completed staging publication
+ok - a caller killed mid-wait cancels its queued job before execution
+ok - a caller killed mid-wait stops its running job's process group
+ok - a TERM stops the entrypoint inside its result-poll pause and still cancels its job
+ok - a signal-less caller disconnect cancels the abandoned job through the parent probe
+ok - bounded reads after a cancellation complete behind abandoned work with no convoy
+ok - an open caller stdin no longer wedges a non-payload remote command
+ok - a live explicit-stdin stage survives the staging-litter age bound
+ok - --stdin still delivers a payload caller's bytes
+ok - abandoned stage litter is reaped by age while live staging survives
+ALL TESTS PASSED
+FM_TEST_END 2026-12-08T23:09:19Z tests/fm-remote-transport-lanes.test.sh exit=0 duration_ms=252672 gate_skip=false
+ok - a missing session backend is a human gap that --fix never claims to close
+ok - an absent launch agent is a fixable gap and the read-only run changes nothing
+ok - --fix installs the dedicated fm-remote launch agent without touching default
+ok - --fix is idempotent once the host is ready
+ok - a darwin launch-agent server that herdr saved machines refuse is a note with no repair
+ok - a second code root gets a separate Herdr session and launch agent
+ok - a second code root reaches readiness through the shared entrypoint and the primary root stays ready
+ok - a legacy service is adopted by its matching guard without service control
+ok - automatic readiness reports a running drifted service to an operator and leaves it untouched
+ok - an operator's --fix repairs a running service this root owns once its pane list proves it empty
+ok - a service with live panes is never rewritten or restarted
+ok - a pane listing that fails or lacks a panes array blocks every repair
+ok - a reload never force-restarts the freshly bootstrapped server
+ok - concurrent automatic readiness runs with an intervening mate launch never restart the service
+ok - a failed reload leaves stale effective launch-agent state unready
+ok - a launch agent outside the Aqua session scope is rewritten in place
+ok - launchd failures are reported and delayed server readiness is awaited
+ok - a foreign-born session is left to the operator, whose --fix takes it over through launchd
+ok - human gaps are reported with their operator step and never claimed as fixed
+not ok - --fix left a bash-login-shell host unready: expected exit 0, got 1
+FM_TEST_END 2026-12-08T23:13:50Z tests/fm-remote-doctor.test.sh exit=1 duration_ms=522890 gate_skip=false
+ok - a routed handoff wakes once and a successful rerun stays idempotent
+ok - a TERM stops a handoff waiting on the registry lock without waiting on its child
+ok - a cwd .tasks.toml for another backend does not redirect a markdown handoff
+ok - a failed receiver wake is loud and retries from an already-present handoff
+ok - a failed advisory doorbell leaves the inbox delivery successful and idempotent
+ok - concurrent reconciliation treats enqueue as delivery despite a failed advisory ring
+tests/fm-backlog-handoff.test.sh: line 277: 82061 Killed: 9               FM_REAL_TASKS_AXI="$real_tasks" PATH="$fakebin:$PATH" FM_HOME="$home" "$ROOT/bin/fm-backlog-handoff.sh" design crash-item > "$TMP_ROOT/move-crash.out" 2>&1
+ok - a post-move crash preserves wake intent for an idempotent retry
+tests/fm-backlog-handoff.test.sh: line 353:  1037 Killed: 9               FM_REAL_TASKS_AXI="$real_tasks" PATH="$fakebin:$PATH" FM_HOME="$home" "$ROOT/bin/fm-backlog-handoff.sh" design pre-move-crash > "$TMP_ROOT/pre-move-crash.out" 2>&1
+ok - a pre-move crash wakes only after retry makes the item durable
+tests/fm-backlog-handoff.test.sh: line 428: 16703 Killed: 9               PATH="$fakebin:$PATH" FM_REAL_RM="$real_rm" FM_CONFIRM_CRASH_ONCE="$TMP_ROOT/confirm-crash.once" FM_CONFIRM_WAKE_MARKER="$home/state/.backlog-handoff-design.wake-pending" FM_HOME="$home" "$ROOT/bin/fm-backlog-handoff.sh" design confirm-crash > "$TMP_ROOT/confirm-crash.out" 2>&1
+ok - a post-confirmation crash reconciles once without suppressing a later handoff wake
+ok - an unresolved delivery attempt refuses an immediate duplicate wake
+ok - concurrent local handoffs serialize each durable move with its wake
+ok - local teardown waits for the routed move and receiver wake
+ok - failed local home removal preserves its wake and a retry retires both
+ok - body followed by another item moves intact with no source orphans
+ok - body followed by section heading moves intact; section stays
+ok - multi-paragraph body with internal blank lines moves whole and is idempotent
+ok - body as last lines of the file moves intact
+ok - EOF body before a seeded destination section keeps its boundary
+ok - untouched EOF line preserves its original terminator
+ok - body-carrying handoff is idempotent: re-run changes nothing
+ok - noncanonical one-space and tab continuations refuse without changes
+ok - indented ## Intent / ## Acceptance are body, not section boundaries
+ok - registry home parses when summary has parentheses before (home: ...)
+ok - registry entry without (home: ...) fails cleanly with has no home
+ok - handoff reports a moved item whose public commitment still binds this home
+ok - handoff says nothing about public commitments in a relay-free home
+ALL TESTS PASSED
+FM_TEST_END 2026-12-08T23:16:54Z tests/fm-backlog-handoff.test.sh exit=0 duration_ms=707347 gate_skip=false
+FM_TEST_BEGIN 2026-12-08T23:16:54Z tests/fm-claude-stop-autoarm.test.sh family=standalone expected_gate_skip=none
+ok - auto-arm: inert in a linked child worktree even when in-flight
+ok - auto-arm: inert with no session lock
+ok - auto-arm: a demonstrably dead recorded session owner is reclaimed through fm-lock.sh before arming
+ok - auto-arm: inert without arm, rewake, or lock replacement when another live harness owns the home
+ok - auto-arm: inert while AFK owns supervision
+ok - auto-arm: stale-owner recovery leaves the AFK and supervision-need gates unchanged
+ok - auto-arm: resolves the outermost pid of a nested contiguous claude ancestry (bg-spare chain)
+ok - auto-arm: inert with nothing in flight and no X-mode need
+ok - auto-arm: actionable close translates to exactly one exit-2 rewake with reason
+ok - auto-arm: actionable close survives a healthy successor without duplicate delivery
+ok - auto-arm: StopFailure rewakes are paced to one per cooldown and never dropped
+ok - auto-arm: StopFailure failure continuations are paced by the same cooldown
+ok - auto-arm: a paced StopFailure rewake stands down when AFK or a lost need appears during its wait
+ok - auto-arm: an attached cycle's end starts a handling successor named after the closed arm before the rewake
+ok - auto-arm: an unconfirmed handling successor is reported in the rewake instead of blocking it
+ok - auto-arm: bounded failure verification emits one automatic-mechanism alarm
+ok - auto-arm: consecutive failures keep Stop-owned retry without repeating notice
+ok - auto-arm: marker-write refusal defers delivery until one successor commits the notice
+ok - auto-arm: unverified clean close exhausts retries and fails closed
+ok - auto-arm: post-alarm actionable outcomes cannot continue or reset failure state
+ok - auto-arm: benign cycle end with a live watcher and fresh beacon stays silent across the next cycle
+ok - auto-arm: budget contention preserves the episode and forces a reset retry
+ok - auto-arm: owner-mutex contention preserves successor episode state
+ok - auto-arm: X-mode poll need arms the cycle even with no tasks in flight
+ok - auto-arm: a registered custom check arms the cycle even with no tasks in flight
+ok - auto-arm: concurrent firings admit one owner and one rewake translation
+ok - auto-arm: TERM mid-arm commits a durable failure and exits 2 for rewake
+ok - auto-arm: HUP, TERM and INT episodes do not consume the replacement session's notice
+ok - auto-arm: a new session id retires an interrupted episode despite process identity reuse
+ok - auto-arm: verified same-session lock moves preserve the interrupted episode
+ok - auto-arm: HUP, TERM and INT after lock loss close silently as session-ended
+ok - auto-arm: all interruption signals preserve verified re-anchors and reject replacement session ids
+ok - auto-arm: an abandoned owner claim is reclaimed so a lapsed cycle re-arms
+ok - auto-arm: an abandoned-claim reclaim reaps a dead steal mutex without nesting
+ok - auto-arm: a legacy owner still arming is never reclaimed while its watcher keeps beating
+ok - auto-arm: a fresh legacy arming claim is never reclaimed while its startup window is still open
+ok - auto-arm: a live claim the ledger does not name is never reclaimed
+ok - auto-arm: a claim whose pid was reused is reclaimed even while its ledger entry still reads arming
+ok - auto-arm: a reused-pid claim is reclaimed even with no ledger entry to prove it
+ok - auto-arm: an identity-matched owner still arming is never reclaimed
+ok - auto-arm: the guard's terminal-check claim is never reclaimed
+ok - auto-arm: a stuck live legacy owner is retired via TERM and its lock reclaimed
+ok - auto-arm: a SIGSTOPped legacy owner is reclaimed with TERM pending and dies on continue
+ok - auto-arm: a live open generation claim defers concurrent firings with no lock held
+ok - auto-arm: a hung generation owner with no watcher beat is superseded so re-arming self-heals
+ok - auto-arm: a dead session's orphaned open claim is superseded so the replacement session delivers the wake
+ok - auto-arm: a resumed session with the dead session's id still supersedes its orphaned claim
+ok - auto-arm: a claim is open only under a numeric session lock its owner descends from
+_: line 42:  2337 Terminated: 15          sleep 60
+_: line 42:  2341 Terminated: 15          sleep 60
+ok - auto-arm: a recycled-bridge claim stays open on its recorded session id and lock-holder identity, and nothing else does
+ok - auto-arm: an identityless arming ledger never defers the gate (reused-pid loophole closed)
+ok - auto-arm: a superseded owner never re-invokes the arm and leaves its successor's claim untouched
+ok - auto-arm: a superseded owner goes silent - one supersession episode, one translation, no held mutex
+ok - auto-arm: a claim from an earlier Claude session no longer defers the continued session's firings
+ok - auto-arm: need vanishing mid-cycle closes without a rewake
+ok - auto-arm: mid-cycle AFK hands triage to the daemon with no rewake
+ok - auto-arm: active in a marked secondmate home
+ok - auto-arm: a long FM_POLL with FM_GUARD_GRACE unset reaches fm-watch-arm.sh with the derived grace
+ok - auto-arm: config/supervision-host-off keeps the hook on the arm exactly as before
+ok - auto-arm: a Claude home without config/supervision-host runs the host by default
+ok - auto-arm: an opted-in home runs the host bound to its generation, and a host line rewakes like a wake
+ok - auto-arm: a wake the host hands back under the away record says it is automatic supervision, not a return
+ok - auto-arm: a wake the host hands back beside a quiet record carries no away note
+ok - auto-arm: without the host the rewake banner is unchanged, eight wake lines at most
+ok - auto-arm: a host handback delivers every host line, while its wake lines keep their cap
+ok - auto-arm: a host that stood down closes silently without a retry
+ok - auto-arm: a branch-outcome hand-back rewakes main after its turn ended the need, and nothing else does
+ok - auto-arm: a host rewake refused on an acknowledged marker opens no failure episode
+ok - auto-arm: a lost host hand-back notifies once per failure episode
+ok - auto-arm: a lost host hand-back on an announced marker notifies once per failure episode
+ok - auto-arm: a host that died without a close is retried, then reported as a failure
+ok - auto-arm: TERM while parked on the host stops it and commits a durable failure that rewakes
+ok - auto-arm: --help, -h, and an unknown argument arm nothing; the Stop path still arms
+ok - fm-lock: shared session-lock lib preserves the status path
+ok - auto-arm: stands down only on a pi-code-delivered transcript_path (/.pi/)
+FM_TEST_END 2026-12-08T23:29:36Z tests/fm-claude-stop-autoarm.test.sh exit=0 duration_ms=761052 gate_skip=false
+FM_TEST_BEGIN 2026-12-08T23:29:36Z tests/fm-review-check.test.sh family=unclassified expected_gate_skip=none
+ok - fm-review-check: records one review= and review_head=, arms no watch, and a re-record replaces both
+ok - fm-review-check: refuses a forge PR, non-https, a pattern mismatch, an unsafe id, missing input, a non-external task, and an unbacked copy
+ok - fm-review-check: a secondmate home publishes the child's review-ready line to the parent channel
+ok - fm-review-check: a TERM stops a record waiting on the task lock without waiting on its child
+# all fm-review-check tests passed
+FM_TEST_END 2026-12-08T23:29:55Z tests/fm-review-check.test.sh exit=0 duration_ms=19152 gate_skip=false
+FM_TEST_BEGIN 2026-12-08T23:29:55Z tests/fm-record-export.test.sh family=unclassified expected_gate_skip=none
+ok - record export sync is inert when config is absent
+ok - record export sync copies only the fixed v1 allowlist with restrictive modes
+ok - record export sync copies allowlisted files from per-project task folders
+ok - record export sync treats empty FM_*_OVERRIDE variables as unset
+ok - record export sync skips hidden state records instead of failing
+ok - record export sync leaves the prior live snapshot intact when capture fails
+ok - record export accepts an absolute export root with spaces
+ok - record export sync refuses malformed config, traversal-shaped names, symlinks, and non-regular files
+ok - record export requires a dedicated root disjoint from and owned by exactly one home
+ok - record export rejects an unowned root without changing its mode
+ok - interrupted live publication staging cannot wedge archive or sync
+ok - record export sync publishes the exact current allowlist as one live snapshot
+ok - record export refuses unknown managed artifacts before publishing a snapshot
+ok - record export sync binds destination validation to descriptor-safe publication
+ok - teardown archive commits a complete v1 manifest after every allowlisted source
+ok - a TERM stops a direct archive and reaps its engine before releasing the task lock
+ok - teardown archive is inert before any state read when config is absent
+ok - teardown archive retries idempotently and reused task IDs stay separated by spawn_gen
+ok - teardown archive retry accepts sources already retired after a committed capture
+ok - teardown archive rejects a corrupt committed manifest
+ok - teardown archive refuses to commit when a source changes during capture
+ok - teardown archive safely repairs an uncommitted same-generation attempt
+ok - teardown archive retry publishes a fresh generation without stale partial files
+ok - teardown archive revalidates sources immediately before publication
+ok - teardown archive holds the task producer lock through source enumeration and commit
+ok - teardown archive treats absent status and inbox records as a complete capture
+ok - teardown archive refuses malformed generations, unknown artifacts, symlinks, and non-regular files
+ok - record export retention mirrors 30 completed days and prunes only owned committed generations
+ok - presentation, wake, classification, and snapshot readers leave the export root cold
+ALL TESTS PASSED
+FM_TEST_END 2026-12-08T23:31:18Z tests/fm-record-export.test.sh exit=0 duration_ms=82803 gate_skip=false
+FM_TEST_BEGIN 2026-12-08T23:31:18Z tests/fm-afk-return.test.sh family=afk expected_gate_skip=none
+ok - return catch-up owns live blocker remediation, reports itself to Bearings as content, preserves evidence once, and clears idempotently
+ok - tmux and Herdr blockers require the same explicit durable reclassification before ordinary work
+ok - needs-decision remains reportable without masquerading as a firstmate-actionable blocker
+ok - AFK return re-drains published wakes until handling acknowledges
+ok - away-mode re-entry fails closed while the prior return catch-up is pending
+ok - a TERM stops a launch waiting on the launcher lock without waiting on its child
+ok - /quiet off's return path behaves identically for a quiet-content flag as for a legacy away-content one
+ok - check retries recorded terminal teardown and keeps catch-up gated until success
+ok - an unreadable superseded mandate stays required until its record validates
+ok - the retained contract epoch requires its final archive on every check
+ok - the return brief renders health, the words with the session account, waiting, could-not-fix, handled, and cost from durable records, and the gate shrinks to what the away session could not fix
+ok - the return brief lists landed work whose worker is still up, from the durable merge marker only, without gating on it and never offering a secondmate for teardown
+ok - the return brief points at the drain for branch outcomes on a host home and leaves the read cursor to it, and a Pi home's brief is unchanged
+ok - the all-silent return keeps the outcome stored without promising a drain presentation
+ok - a drain that cannot record its branch-outcome presentation keeps the return's catch-up gated until a check records it
+ok - a refreshed posture keeps its original window, superseded mandate, and earlier outcomes
+ok - a malformed posture record stays live and gates return catch-up
+ok - an epochless malformed record remains required until restored valid
+ok - an unreadable outcome store gates catch-up until a successful reread
+ok - an unavailable held listing gates catch-up until a successful reread
+ok - an unreadable status stays private and gates until a successful reread
+ok - a status-file-less leftover record gates return; a readable status on that same record is the proven path that passes
+ok - a leftover record with a readable status file lets return catch-up clear
+ok - the read-only guard treats the away-posture record as active away mode without the legacy flag
+ok - the return brief leads with supervisor health and names every detected gap
+ok - the return brief does not report an already-acked watcher-down marker as an open gap
+ok - the return brief reports a wake mid-handling at return as information, and only an open downtime episode as a gap
+ok - the return brief's failures section names an engine latch inside the away window with its time, error count, and cooldown state
+ok - a lost second trip append does not attach the current pause to a recovered episode
+ok - a recovered row preceding the stale retry time does not invent a second trip
+ok - a later failed probe does not change the trip-row error count
+ok - the return brief excludes prior-session latch rows
+ok - the return brief retains in-window trips and failed turns across a main restart
+ok - a return with only the legacy away flag still renders the brief and measures the window from the flag
+FM_TEST_END 2026-12-08T23:46:16Z tests/fm-afk-return.test.sh exit=0 duration_ms=898276 gate_skip=false
+FM_TEST_SUMMARY total=13 failed=1 skipped_gate=0 duration_ms=3162140
+FM_TEST_SUMMARY_FAMILY family=afk count=1 duration_ms=898276 failed=0
+FM_TEST_SUMMARY_FAMILY family=pr-forge count=3 duration_ms=71613 failed=0
+FM_TEST_SUMMARY_FAMILY family=pure-contract-unit count=1 duration_ms=61930 failed=0
+FM_TEST_SUMMARY_FAMILY family=secondmate count=3 duration_ms=1482909 failed=1
+FM_TEST_SUMMARY_FAMILY family=standalone count=1 duration_ms=761052 failed=0
+FM_TEST_SUMMARY_FAMILY family=unclassified count=2 duration_ms=101955 failed=0
+FM_TEST_SUMMARY_FAMILY family=watcher-wake-lock count=2 duration_ms=844547 failed=0
+FM_TEST_SLOWEST rank=1 script=tests/fm-afk-return.test.sh duration_ms=898276
+FM_TEST_SLOWEST rank=2 script=tests/fm-claude-stop-autoarm.test.sh duration_ms=761052
+FM_TEST_SLOWEST rank=3 script=tests/fm-backlog-handoff.test.sh duration_ms=707347
+FM_TEST_SLOWEST rank=4 script=tests/fm-watcher-lock.test.sh duration_ms=592234
+FM_TEST_SLOWEST rank=5 script=tests/fm-remote-doctor.test.sh duration_ms=522890
+FM_TEST_SLOWEST rank=6 script=tests/fm-remote-transport-lanes.test.sh duration_ms=252672
+FM_TEST_SLOWEST rank=7 script=tests/fm-agy-primary.test.sh duration_ms=252313
+FM_TEST_SLOWEST rank=8 script=tests/fm-record-export.test.sh duration_ms=82803
+FM_TEST_SLOWEST rank=9 script=tests/fm-remote-inherit-generation.test.sh duration_ms=61930
+FM_TEST_SLOWEST rank=10 script=tests/fm-pr-state.test.sh duration_ms=29578
+FM_TEST_SLOWEST rank=11 script=tests/fm-pr-reviewers.test.sh duration_ms=23300
+FM_TEST_SLOWEST rank=12 script=tests/fm-review-check.test.sh duration_ms=19152
+FM_TEST_SLOWEST rank=13 script=tests/fm-check-unregister.test.sh duration_ms=18735
+exit=1

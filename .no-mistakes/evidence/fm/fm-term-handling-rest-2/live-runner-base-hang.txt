@@ -1,0 +1,4 @@
+[base-2dbecc5f] 15:00:40 runner still running ~6 min after start; fixture suite already finished; remaining processes:
+[base-2dbecc5f]     PID  PPID ELAPSED COMMAND
+[base-2dbecc5f]   13370 13368   05:15 bash bin/fm-test-run.sh --jobs 1 tests/fm-stop-trap-fixture.test.sh
+[base-2dbecc5f]   13800 13370   05:14 perl -e setpgrp(0, 0); my $parent = getppid(); select(undef, undef, undef, 0.5) while getppid() == $parent; exec @ARGV or exit 127 /tmp/fm-runner-trap.CmKaWX/repo/bin/fm-test-run-reap.sh --run /var/folders/9t/k_yy9fqs5vd27rf12jx_rzqh0000gn/T//fm-test-run.yCFxFv

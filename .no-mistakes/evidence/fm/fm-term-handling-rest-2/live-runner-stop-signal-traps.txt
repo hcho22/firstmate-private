@@ -1,0 +1,9 @@
+[base-2dbecc5f] runner started with HUP/TERM ignored: exit=0
+[base-2dbecc5f]   ok - the suite trapped INT
+[base-2dbecc5f]   ok - the suite trapped QUIT
+[target-0816277d] runner started with HUP/TERM ignored: exit=0
+[target-0816277d]   ok - the suite trapped INT
+[target-0816277d]   ok - the suite trapped QUIT
+[target-0816277d]   ok - the suite trapped HUP
+[target-0816277d]   ok - the suite trapped TERM
+[base-2dbecc5f] note: the base runner never exited on its own; its sentinel inherited TERM ignored and cleanup waited on it (see live-runner-base-hang.txt; the sentinel was KILLed by hand after ~5 min). The base suite reported no HUP or TERM trap.
