@@ -157,6 +157,14 @@ count_results() {  # <home> <source-id>
 # they wait for, and only a genuine hang should reach the bound. A [tries] request
 # (0.1 s each) is therefore raised to a 60 s floor.
 WAIT_FLOOR_TRIES=600
+# A launch's confirmation window is the same kind of bound: a healthy launch
+# ends it the moment it proves its claim, so the window only decides how long a
+# launch that never does is waited for. The product default (3 s) is sized for
+# a supervision cycle, and under heavy external load a healthy launch here has
+# outrun it and read as failed=. Every launch in this suite therefore gets the
+# same 60 s floor; a case that exercises the window itself, or whose launch is
+# meant to fail and so waits the whole window out, sets its own value.
+export FM_PROCEVENT_LAUNCH_CONFIRM_SECONDS=$((WAIT_FLOOR_TRIES / 10))
 wait_for() {  # <file> [tries]
   local f=$1 n=${2:-100}
   [ "$n" -ge "$WAIT_FLOOR_TRIES" ] || n=$WAIT_FLOOR_TRIES
@@ -294,7 +302,7 @@ lease_pe "$LEASE_INHERITED" register leaseplain lease-inherited-src -- \
   "$STARTED_BLOCKER" "$TMP_ROOT/lease-inherited.started" /bin/sleep 30 >/dev/null
 wait_stale_lease "$LEASE_INHERITED" || fail "the inherited caller fixture lease never expired"
 lease_before=$(cat "$LEASE_INHERITED/state/procevent/.owner-lease")
-FM_PROCEVENT_IN_RUNNER=1 lease_pe "$LEASE_INHERITED" ensure-listening lease-inherited-src \
+FM_PROCEVENT_IN_RUNNER=1 FM_PROCEVENT_LAUNCH_CONFIRM_SECONDS=2 lease_pe "$LEASE_INHERITED" ensure-listening lease-inherited-src \
   > "$TMP_ROOT/lease-inherited.out" 2>&1 || true
 [ "$(cat "$LEASE_INHERITED/state/procevent/.owner-lease")" = "$lease_before" ] \
   || fail "a runner descendant refreshed the owning lease at detached launch"
@@ -2605,8 +2613,11 @@ awk '/^argv:$/ { print; exit } { print }' "$EP_SOURCE" > "$TMP_ROOT/episode-bad.
 ep_damage() { cat "$TMP_ROOT/episode-bad.source" > "$EP_SOURCE"; }
 ep_repair() { cat "$TMP_ROOT/episode-good.source" > "$EP_SOURCE"; }
 ep_reconcile() {  # <expected-fragment> <expected-exit-nonzero:0|1> <msg>; sets ep_out
-  local rc=0
-  ep_out=$(FM_PROCEVENT_LAUNCH_CONFIRM_SECONDS=2 pe "$HEP" reconcile) || rc=$?
+  local rc=0 window=$FM_PROCEVENT_LAUNCH_CONFIRM_SECONDS
+  # A launch meant to fail is waited out for the whole window, so those cycles
+  # use a short one; the cycle meant to confirm keeps the suite's headroom.
+  [ "$2" -eq 0 ] || window=2
+  ep_out=$(FM_PROCEVENT_LAUNCH_CONFIRM_SECONDS=$window pe "$HEP" reconcile) || rc=$?
   assert_contains "$ep_out" "$1" "$3: $ep_out"
   if [ "$2" -eq 1 ]; then
     [ "$rc" -ne 0 ] || fail "$3 (reconcile exited 0): $ep_out"
@@ -2772,7 +2783,7 @@ wait_for "$FC_READY" || fail "the fast-source fixture could not hold a source lo
 ) &
 FC_RELEASER=$!
 fc_rc=0
-fc_out=$(FM_PROCEVENT_LAUNCH_CONFIRM_SECONDS=2 pe "$HFC" reconcile) || fc_rc=$?
+fc_out=$(pe "$HFC" reconcile) || fc_rc=$?
 wait "$FC_RELEASER" 2>/dev/null || true
 wait "$HOLDER_PID" 2>/dev/null || true
 first_result "$HFC" aa-fast-src >/dev/null \
@@ -2788,15 +2799,16 @@ pe "$HFC" retire zz-hold-src >/dev/null 2>&1 || true
 pass "a launch that finished before confirmation looked is still reported as started"
 
 # --- a zero-padded confirm window is read as base 10 -------------------------
-# The window's validator reads base 10, so `08` is a value it accepts. Read as
+# The window's validator reads base 10, so `090` is a value it accepts. Read as
 # octal in arithmetic it is not a number at all, which under `set -u` takes the
 # confirmation down with it and turns every launch of the cycle - including a
-# perfectly healthy one - into a reported failure and a non-zero exit.
+# perfectly healthy one - into a reported failure and a non-zero exit. The value
+# is also more than the suite's launch headroom for the healthy launch below.
 HZP="$TMP_ROOT/hzp"; new_home "$HZP"
 ZP_TRIGGER="$TMP_ROOT/zeropad-trigger"
 pe_register "$HZP" lavish zeropad-src -- "$BLOCKER" "$ZP_TRIGGER" "zeropad" >/dev/null
 zp_rc=0
-zp_out=$(FM_PROCEVENT_LAUNCH_CONFIRM_SECONDS=08 pe "$HZP" reconcile 2>/dev/null) || zp_rc=$?
+zp_out=$(FM_PROCEVENT_LAUNCH_CONFIRM_SECONDS=090 pe "$HZP" reconcile 2>/dev/null) || zp_rc=$?
 assert_contains "$zp_out" "started=1" \
   "a zero-padded confirm window lost the launch reconcile started: $zp_out"
 assert_contains "$zp_out" "failed=0" \
@@ -5451,7 +5463,7 @@ awk -v pid="$drain_holder" -v ident="$drain_holder_identity" \
 chmod 0600 "$drain_claim"
 [ "$(pe "$DRAIN/home" list | awk -v id="$drain_id" '$1 == id { print $3 }')" = task:worker-drain/round-open ] \
   || fail "fixture invalid: the stood-up first generation is not reported live: $(pe "$DRAIN/home" list)"
-PATH="$DRAIN/bin:$PATH" FM_HOME="$DRAIN/home" FM_PROCEVENT_LAUNCH_CONFIRM_SECONDS=5 \
+PATH="$DRAIN/bin:$PATH" FM_HOME="$DRAIN/home" \
   "$ROOT/bin/fm-procevent-lavish.sh" arm "$drain_art" --for worker-drain \
   --agent-reply-file "$DRAIN/reply2" > "$DRAIN/arm2.out" 2> "$DRAIN/arm2.err" &
 drain_arm=$!
