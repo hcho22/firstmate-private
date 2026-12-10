@@ -1713,7 +1713,7 @@ test_base_branch_is_rendered_and_bounded() {
   # fast-forwarding that branch locally instead of "local main".
   FM_HOME="$home" "$ROOT/bin/fm-brief.sh" brief-base-lo-b5 some-proj --mode local-only --base-branch feature/hub >/dev/null 2>&1 \
     || fail "local-only --base-branch should scaffold"
-  brief="$home/data/brief-base-lo-b5/brief.md"
+  brief="$(task_data_path "$home" "brief-base-lo-b5" brief.md)"
   base=$(fm_brief_base_branches "$brief")
   [ "$base" = feature/hub ] || fail "the local-only brief recorded base '$base', not feature/hub"
   assert_grep 'at a detached HEAD on a clean copy of its base branch.' "$brief" \
