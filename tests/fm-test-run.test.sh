@@ -1085,28 +1085,26 @@ test_scripts_cannot_leave_a_code_root_home_behind() {
   tmp=$(cd "$tmp" && pwd)
   repo="$tmp/repo"
   init_changed_fixture_repo "$repo"
-  # fm-cd-pretool-check is proven isolated (concurrent under auto); the other
-  # two run in the serial tail after it.
+  # fm-cd-pretool-check is proven isolated, so it runs concurrently under auto;
+  # fm-backend-orca is neither proven isolated nor in a concurrent-safe family,
+  # so it runs in the serial tail after every concurrent worker has finished.
+  # No other script joins the run: under auto a concurrent neighbour shares the
+  # code root with the leaking script and could see or be blamed for its home.
   cat >"$repo/tests/fm-cd-pretool-check.test.sh" <<'SH'
 #!/usr/bin/env bash
 mkdir -p "$(cd "$(dirname "$0")/.." && pwd)/state"
 echo "ok - leaks a code-root home"
 SH
-  cat >"$repo/tests/fm-pr-merge.test.sh" <<'SH'
+  cat >"$repo/tests/fm-backend-orca.test.sh" <<'SH'
 #!/usr/bin/env bash
 if [ -e "$(cd "$(dirname "$0")/.." && pwd)/state" ]; then
   echo present >"$FM_TEST_HOME_GUARD_SEEN"
 else
   echo absent >"$FM_TEST_HOME_GUARD_SEEN"
 fi
-echo "ok - reads the code root"
+echo "ok - reads the code root and leaves it alone"
 SH
-  cat >"$repo/tests/fm-backend-orca.test.sh" <<'SH'
-#!/usr/bin/env bash
-echo "ok - leaves the code root alone"
-SH
-  chmod +x "$repo/tests/fm-cd-pretool-check.test.sh" "$repo/tests/fm-pr-merge.test.sh" \
-    "$repo/tests/fm-backend-orca.test.sh"
+  chmod +x "$repo/tests/fm-cd-pretool-check.test.sh" "$repo/tests/fm-backend-orca.test.sh"
 
   for jobs in 1 auto; do
     rm -rf "$repo/state" "$tmp/seen"
@@ -1117,7 +1115,7 @@ SH
     fi
     rc=0
     (cd "$repo" && FM_TEST_HOME_GUARD_SEEN="$tmp/seen" bin/fm-test-run.sh \
-        tests/fm-cd-pretool-check.test.sh tests/fm-pr-merge.test.sh tests/fm-backend-orca.test.sh "$@") \
+        tests/fm-cd-pretool-check.test.sh tests/fm-backend-orca.test.sh "$@") \
       >"$tmp/run-$jobs.out" 2>&1 || rc=$?
     out=$(cat "$tmp/run-$jobs.out")
     [ "$rc" -ne 0 ] || fail "a run whose script left a code-root home behind passed (jobs=$jobs): $out"
@@ -1125,10 +1123,8 @@ SH
       "the leaking script was not named (jobs=$jobs)"
     printf '%s\n' "$out" | grep -E '^FM_TEST_END .* tests/fm-cd-pretool-check.test.sh exit=1 ' >/dev/null \
       || fail "the leaking script did not record exit 1 (jobs=$jobs): $out"
-    for script in fm-pr-merge.test.sh fm-backend-orca.test.sh; do
-      printf '%s\n' "$out" | grep -E "^FM_TEST_END .* tests/$script exit=0 " >/dev/null \
-        || fail "a script that left no home behind was failed (jobs=$jobs): $out"
-    done
+    printf '%s\n' "$out" | grep -E '^FM_TEST_END .* tests/fm-backend-orca.test.sh exit=0 ' >/dev/null \
+      || fail "a script that left no home behind was failed (jobs=$jobs): $out"
     [ "$(cat "$tmp/seen" 2>/dev/null)" = absent ] \
       || fail "a later script still saw the leaked code-root home (jobs=$jobs): $(cat "$tmp/seen" 2>/dev/null)"
     [ ! -e "$repo/state" ] || fail "the leaked code-root home was left in place (jobs=$jobs)"
@@ -1140,7 +1136,7 @@ SH
   : >"$repo/state/keep"
   rc=0
   (cd "$repo" && FM_TEST_HOME_GUARD_SEEN="$tmp/seen" bin/fm-test-run.sh --jobs 1 \
-      tests/fm-cd-pretool-check.test.sh tests/fm-pr-merge.test.sh) >"$tmp/run-home.out" 2>&1 || rc=$?
+      tests/fm-cd-pretool-check.test.sh tests/fm-backend-orca.test.sh) >"$tmp/run-home.out" 2>&1 || rc=$?
   out=$(cat "$tmp/run-home.out")
   [ "$rc" -eq 0 ] || fail "a run in a checkout that is already a home failed: $out"
   assert_not_contains "$out" "behind" "a checkout that is already a home was judged by its own state"
