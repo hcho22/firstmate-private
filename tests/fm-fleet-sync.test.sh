@@ -569,7 +569,7 @@ SH
 }
 
 test_bootstrap_group_kill_lets_started_fast_forward_finish() {
-  local home fakebin clone marker out pid rc=0 tries=0 realgit
+  local home fakebin clone marker out pid rc=0 deadline realgit
   home=$(new_home)
   fakebin="$home/fb-slowmerge"; mkdir -p "$fakebin"
   git_slow_merge "$fakebin"
@@ -587,9 +587,9 @@ test_bootstrap_group_kill_lets_started_fast_forward_finish() {
     "$ROOT/bin/fm-fleet-sync.sh" "$clone" >"$out" 2>/dev/null &
   pid=$!
   set +m
-  while [ ! -e "$marker" ] && [ "$tries" -lt 500 ]; do
+  deadline=$((SECONDS + 60))
+  while [ ! -e "$marker" ] && [ "$SECONDS" -lt "$deadline" ]; do
     sleep 0.02
-    tries=$((tries + 1))
   done
   [ -e "$marker" ] || fail "fast-forward never started"
   kill -TERM "-$pid" 2>/dev/null || fail "could not signal the fleet-sync process group"

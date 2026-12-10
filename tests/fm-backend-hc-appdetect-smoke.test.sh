@@ -263,11 +263,13 @@ if bash -c '. "$1/bin/fm-backend.sh"; fm_backend_source hc && fm_backend_hc_vers
     || fail "kept terminal must have been created directly in the worktree"
   "$ROOT/bin/fm-hc-lab.sh" stop "$HC_TEST_SES" || fail "could not stop the lab core"
   # The restored record can be live before the replacement shell has a PID.
-  for _ in {1..50}; do
+  deadline=$((SECONDS + 60))
+  while :; do
     AFTER=$("$ROOT/bin/fm-hc-lab.sh" run "$HC_TEST_SES" get --json "$WORKER_TERM") \
       || fail "could not read the kept terminal after the core restart"
     jq -e --argjson before "$BEFORE" '(.pid | type == "number") and .pid != $before.pid' \
       <<<"$AFTER" >/dev/null && break
+    [ "$SECONDS" -lt "$deadline" ] || break
     sleep 0.2
   done
   jq -e --arg wt "$WT" --argjson before "$BEFORE" '

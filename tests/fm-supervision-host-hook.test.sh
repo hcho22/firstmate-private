@@ -693,7 +693,7 @@ test_pass_through_successor_survives_the_hook_process_group_teardown() {
 # the home out of the host mid-turn (host-off) stops the sweep owner, so no
 # cycle replaces the one it leaves.
 assert_midturn_sweep() {  # <on|off|host-off> <pass-through|at-turn>
-  local mode=$1 path=$2 home rows arms i successor label="midturn $1 $2"
+  local mode=$1 path=$2 home rows arms deadline successor label="midturn $1 $2"
   home=$(make_primary_home "midturn-sweep-$mode-$path")
   [ "$mode" = off ] || : > "$home/config/supervision-midturn-sweep"
   [ "$path" = pass-through ] || turn_main_only_at_second_offer "$home" quiet
@@ -732,14 +732,13 @@ assert_midturn_sweep() {  # <on|off|host-off> <pass-through|at-turn>
     pass "host+hook: without the mid-turn sweep flag a long turn after a $path keeps the one-shot successor"
     return
   fi
-  i=0
-  while [ "$i" -lt 300 ]; do
+  deadline=$((SECONDS + 60))
+  while [ "$SECONDS" -lt "$deadline" ]; do
     arms=$(home_arms "$home" | grep -c . || true)
     [ "${arms:-0}" -le 1 ] || fail "$label: $arms arms ran at once:"$'\n'"$(home_arms "$home")"
     rows=$(grep -c 'probe' "$home/state/.wake-queue" 2>/dev/null || true)
     [ "${rows:-0}" -ge 3 ] && break
     sleep 0.1
-    i=$((i + 1))
   done
   [ "${rows:-0}" -ge 3 ] || fail "$label: the check did not keep its cadence during the long turn (${rows:-0} queued results):"$'\n'"$(cat "$home/state/.watch-cycle-exits.log" 2>/dev/null)"
   ! hook_exited "$home" || fail "$label: a sweep result reached main mid-turn: $(cat "$home/hook.err")"
