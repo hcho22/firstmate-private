@@ -1,0 +1,18 @@
+== decisions at HEAD
+cd-guard  rc=0  ls -la                                        
+cd-guard  rc=0  git status                                    
+cd-guard  rc=2  cd projects/foo                               {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"},"systemMessage":"[persistent-
+cd-guard  rc=2  cd projects/foo && make                       {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"},"systemMessage":"[persistent-
+cd-guard  rc=0  (cd projects/foo && make)                     
+cd-guard  rc=0  echo abcd; grep -r cdn .                      
+cd-guard  rc=2  pushd projects/foo                            {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"},"systemMessage":"[persistent-
+subagent  rc=0  Bash                                          
+subagent  rc=0  Read                                          
+subagent  rc=2  Agent                                         {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"},"systemMessage":"[subagent-di
+subagent  rc=2  Task                                          {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"},"systemMessage":"[subagent-di
+subagent  rc=0  TaskStop                                      
+subagent  rc=0  TaskCreate                                    
+subagent  rc=0  mcp__x__dispatch_job                          
+== timing at HEAD (100 allowed Bash 'git status' payloads through each guard)
+cd-guard  : 9.2 ms/call, jq started 0 times
+subagent  : 13.1 ms/call, jq started 0 times

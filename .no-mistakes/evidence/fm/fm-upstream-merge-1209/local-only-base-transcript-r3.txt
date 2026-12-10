@@ -1,0 +1,67 @@
+--- fm-brief: local-only ship with --base-branch develop
+$ bin/fm-brief.sh lob1 demo --mode local-only --base-branch develop
+scaffolded: $LAB/data/demo/lob1/brief.md (ship, mode=local-only; replace {TASK} and {FIRSTMATE_SPEC})
+[rc=0]
+28:Base branch: develop
+37:1. Never push to any remote and never open a PR. Work only on your `fm/lob1` branch; firstmate handles the fast-forward of the local base branch `develop`.
+117:Delivery contract: mode=local-only
+124:The configured merge authority approves the ready branch, then firstmate fast-forwards the local base branch `develop` to it through the guarded landing path; the clone's default-branch record plays no part.
+--- fm-spawn: --mode local-only --base-branch develop, tmux backend, stand-in pi
+$ bin/fm-spawn.sh lob1 $LAB/projects/demo --mode local-only --yolo off --base-branch develop --harness pi --backend tmux
+fm-gate-refuse: gate agent lifecycle permitted only against lab home $LAB
+warn: no registry at $LAB/data/projects.md; defaulting demo to no-mistakes off
+notice: lob1 ships mode=local-only while the standing posture for demo is no-mistakes - less rigor than the captain's standing posture; proceed only on a current explicit captain instruction or an intake judgment you can state
+spawned lob1 harness=pi kind=ship mode=local-only yolo=off window=firstmate:fm-lob1 worktree=$LAB/treehouse/.treehouse/demo-c11b51/1/demo
+[rc=0]
+kind=ship
+mode=local-only
+branch=fm/lob1
+base_branch=develop
+worktree HEAD: faea470 develop: only on develop
+origin/develop: faea470
+clone origin/HEAD: refs/remotes/origin/main
+--- worker commits LANDED on fm/lob1, reports done, agent settles
+task head X=f14eca5
+$ bin/fm-busy-event.sh apply $LAB/state lob1 idle --gen g1796906709.41713.3529 --source pi-ext --event agent-settled --turn-ended
+
+[rc=0]
+$ bin/fm-crew-state.sh lob1
+state: done · source: status-log · ready in branch fm/lob1
+[rc=0]
+local_done_head=f14eca5e2bfba294ecef78e25473fa82a40471e8
+--- adversarial: project checkout on main, land
+$ bin/fm-merge-local.sh lob1
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+●  WATCHER DOWN - SUPERVISION IS OFF
+●  1 task(s) in flight, but no watcher has a fresh beacon (last beat: never, grace 300s).
+●  Trust the emitted supervision protocol for this harness; do not use shell & for watcher repair.
+●  This is a supervision warning only; the guarded operation WILL still run.
+●  watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+error: task lob1 lands on its recorded base branch 'develop', but $LAB/projects/demo has no local branch of that name; create or check it out there, then retry
+[rc=1]
+main=f0720c5 develop=none
+--- project checkout on develop, land
+$ bin/fm-merge-local.sh lob1
+WARNING: watcher still down (same stale episode; last beat: never, grace 300s) - full banner already printed this episode.
+merged fm/lob1 into local develop (faea47041ce816abcfcc87b55d20fcdb91a4e984 -> f14eca5) in $LAB/projects/demo
+[rc=0]
+develop now: f14eca5 add LANDED
+main unchanged: f0720c5 main: readme
+develop == X: yes
+LANDED in checkout: base-branch landing works
+clone origin/HEAD: refs/remotes/origin/main
+--- fm-teardown judges the task landed against local develop
+$ bin/fm-teardown.sh lob1
+fm-gate-refuse: gate agent lifecycle permitted only against lab home $LAB
+WARNING: watcher still down (same stale episode; last beat: never, grace 300s) - full banner already printed this episode.
+teardown: reaping leaked worktree process(es) for lob1: 41247
+teardown: force-killing leaked worktree process(es) for lob1: 41247
+A new version of treehouse is available: v3.1.0 → v3.1.8
+Run "treehouse update" to update
+
+🌳 Worktree returned to pool.
+teardown lob1 complete (window firstmate:fm-lob1, worktree $LAB/treehouse/.treehouse/demo-c11b51/1/demo)
+Backlog: lob1 just finished (this home keeps no markdown backlog at $LAB/data/backlog.md). Update $LAB/data/backlog.md - move lob1 to Done, keep Done to the 10 most recent, then re-scan Queued and dispatch only work whose blockers are gone and date is due.
+[rc=0]
+meta gone: yes

@@ -1,0 +1,27 @@
+viewport_rows=23
+----- fm_backend_herdr_capture <pane> 3 (non-blank lines shown) -----
+line
+captain-on-deck-line
+(base) hcho@Chos-iMac-9711 tmp %
+(line count incl. blanks: 2)
+----- fm_backend_herdr_capture <pane> 20 (non-blank lines shown) -----
+(base) hcho@Chos-iMac-9711 tmp %
+(line count incl. blanks: 0)
+----- fm_backend_herdr_capture <pane> 200 (non-blank lines shown) -----
+(base) hcho@Chos-iMac-9711 tmp % echo captain-on-deck-
+line
+captain-on-deck-line
+(base) hcho@Chos-iMac-9711 tmp %
+(line count incl. blanks: 3)
+----- alternate screen (less) capture 5 -----
+19
+20
+21
+22
+:
+----- visible after capture (top 3 / bottom 2) -----
+1
+2
+3
+22
+:

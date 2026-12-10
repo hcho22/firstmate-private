@@ -1,0 +1,6 @@
+trial 1: status[ 980 M;] empty_files=1 -> demo: STUCK: on branch main with uncommitted changes, 1 commits behind origin/main - needs attention
+trial 2: status[ 1 D;1563 M;] empty_files=0 -> demo: STUCK: on branch main with uncommitted changes, 1 commits behind origin/main - needs attention
+trial 3: status[1925 M;] empty_files=1 -> demo: STUCK: on branch main with uncommitted changes, 1 commits behind origin/main - needs attention
+trial 4: status[ 1 D;1860 M;] empty_files=0 -> demo: STUCK: on branch main with uncommitted changes, 1 commits behind origin/main - needs attention
+trial 5: status[1948 M;] empty_files=1 -> demo: STUCK: on branch main with uncommitted changes, 1 commits behind origin/main - needs attention
+trial 6: status[3131 M;] empty_files=1 -> demo: STUCK: on branch main with uncommitted changes, 1 commits behind origin/main - needs attention

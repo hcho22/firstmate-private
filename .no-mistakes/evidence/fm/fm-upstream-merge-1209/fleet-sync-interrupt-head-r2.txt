@@ -1,0 +1,8 @@
+== [head-r2] (1) TERM bin/fm-fleet-sync.sh while its fast-forward to 80367be runs
+  fleet-sync exit=143
+  out: demo: synced 2ed0a41..80367be
+  HEAD=80367be origin/main=80367be dirty_paths=0
+== [head-r2] (2) SIGKILL git mid-checkout, then fleet sync reads the clone
+  after the kill:
+  HEAD=2ed0a41 origin/main=80367be dirty_paths=1043
+  out: demo: STUCK: on branch main with uncommitted changes, 1 commits behind origin/main - needs attention

@@ -1,0 +1,16 @@
+== [base-e6b13749] main runs bin/fm-wake-drain.sh (2 rows queued)
+[rc=0]
+-- stdout:
+1796903161	1	stale	fleet:w2:p3	stale: fleet:w2:p3 (idle 400s, possible wedge, escalation 1)
+1796903161	2	check	merge-poll	check: merge landed
+-- stderr:
+WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 81574.1796903161.157s1a
+WARNING: queued wakes pending - drain them with bin/fm-wake-drain.sh before anything else.
+== [base-e6b13749] a guarded command mid-handling (bin/fm-guard.sh)
+WARNING: queued wakes pending - drain them with bin/fm-wake-drain.sh before anything else.
+== [base-e6b13749] a late wake arrives, guard again
+WARNING: queued wakes pending - drain them with bin/fm-wake-drain.sh before anything else.
+== [base-e6b13749] main acknowledges: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 81574.1796903161.157s1a
+[rc=0]
+== [base-e6b13749] guard after the acknowledgement
+WARNING: queued wakes pending - drain them with bin/fm-wake-drain.sh before anything else.

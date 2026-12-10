@@ -1,0 +1,18 @@
+== [base-e6b13749] (1) TERM bin/fm-fleet-sync.sh while its fast-forward to d6170e2 runs
+/Users/hcho/.no-mistakes/evidence/01M9FV6YTARGJPHK637B94FK5G/drivers/fleet-sync-interrupt.sh: line 31: 74902 Terminated: 15          bash "$ROOT/bin/fm-fleet-sync.sh" demo > "$LAB/sync1.out" 2>&1
+  fleet-sync exit=143
+  HEAD=f7b2a60 origin/main=d6170e2 dirty_paths=1119
+== [base-e6b13749] (2) SIGKILL git mid-checkout, then fleet sync reads the clone
+rm: /private/tmp/fm-lab.GzsZPG/projects/demo/files: Directory not empty
+rm: /private/tmp/fm-lab.GzsZPG/projects/demo: Directory not empty
+fatal: destination path '/private/tmp/fm-lab.GzsZPG/projects/demo' already exists and is not an empty directory.
+fatal: not a git repository (or any of the parent directories): .git
+fatal: not a git repository (or any of the parent directories): .git
+fatal: not a git repository (or any of the parent directories): .git
+fatal: not a git repository (or any of the parent directories): .git
+fatal: not a git repository (or any of the parent directories): .git
+  after the kill:
+fatal: not a git repository (or any of the parent directories): .git
+fatal: not a git repository (or any of the parent directories): .git
+  HEAD= origin/main= dirty_paths=0
+  out: demo: skipped: not a git repo

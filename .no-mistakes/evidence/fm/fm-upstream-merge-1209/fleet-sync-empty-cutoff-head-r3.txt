@@ -1,0 +1,4 @@
+== cut-off file holds 0 byte(s); status:  M a  M b  M c 
+demo: STUCK: interrupted fast-forward on main: the working tree looks like a cut-off fast-forward to aa79d76, 1 commits behind origin/main - check git status and git diff, then finish it with: git -C $LAB/projects/demo reset --hard aa79d765779291ad71239ca00d6f07fd9ef31007
+== cut-off file holds 1 byte(s); status:  M a  M b  M c 
+demo: STUCK: interrupted fast-forward on main: the working tree looks like a cut-off fast-forward to cf8a45b, 1 commits behind origin/main - check git status and git diff, then finish it with: git -C $LAB/projects/demo reset --hard cf8a45bdb2cb0eb23bf2bc99e4c6d6b591cf4e51

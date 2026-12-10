@@ -1,0 +1,3 @@
+== a, b at target; c unlinked, not yet re-created; target has c: blob
+  status:  M a  M b  D c 
+  sync: demo: STUCK: on branch main with uncommitted changes, 1 commits behind origin/main - needs attention

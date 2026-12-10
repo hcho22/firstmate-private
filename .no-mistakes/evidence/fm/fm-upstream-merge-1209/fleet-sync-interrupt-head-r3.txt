@@ -1,0 +1,8 @@
+== [head-r3] (1) TERM bin/fm-fleet-sync.sh while its fast-forward to 35e91da runs
+  fleet-sync exit=143
+  out: demo: synced 810a582..35e91da
+  HEAD=35e91da origin/main=35e91da dirty_paths=0
+== [head-r3] (2) SIGKILL git mid-checkout, then fleet sync reads the clone
+  after the kill:
+  HEAD=810a582 origin/main=35e91da dirty_paths=1157
+  out: demo: STUCK: interrupted fast-forward on main: the working tree looks like a cut-off fast-forward to 35e91da, 1 commits behind origin/main - check git status and git diff, then finish it with: git -C $LAB/projects/demo reset --hard 35e91da1eee49112735f13e07da5e6dee72424a1

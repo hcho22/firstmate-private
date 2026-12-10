@@ -1,0 +1,9 @@
+subagent rc=2 : escaped Agent
+subagent rc=2 : escaped Task
+subagent rc=2 : Agent with 70 KB of padding in tool_input
+subagent rc=0 : Bash with 70 KB padding
+subagent rc=2 : A-g-e-n-t split by punctuation
+cd-guard rc=2 : escaped cd projects/foo
+cd-guard rc=2 : cd after newline
+cd-guard rc=0 : cd inside word only: abcd efcd
+cd-guard rc=0 : malformed JSON fails open

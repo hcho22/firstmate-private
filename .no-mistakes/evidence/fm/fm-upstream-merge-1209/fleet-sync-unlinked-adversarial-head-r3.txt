@@ -1,0 +1,25 @@
+== F: a, b at target, c unlinked; run the advised reset, then sync again
+  status:  M a  M b  D c 
+  sync: demo: STUCK: interrupted fast-forward on main: the working tree looks like a cut-off fast-forward to 1f69bef, 1 commits behind origin/main - check git status and git diff, then finish it with: git -C $LAB/projects/demo reset --hard 1f69bef8c90e5d621ca201f6812a2c18036b5880
+  running advised: git -C $LAB/projects/demo reset --hard 1f69bef8c90e5d621ca201f6812a2c18036b5880
+  HEAD=1f69bef origin/main=1f69bef c=new content of c
+  status: 
+  sync again: demo: already current
+== G: target changes only a, b; c (unchanged by the fast-forward) deleted by hand
+  status:  M a  M b  D c 
+  sync: demo: STUCK: on branch main with uncommitted changes, 1 commits behind origin/main - needs attention
+== H: c unlinked AND b left empty (two partials at once)
+  status:  M a  M b  D c 
+  sync: demo: STUCK: on branch main with uncommitted changes, 1 commits behind origin/main - needs attention
+== I: b and c both unlinked (two missing paths)
+  status:  M a  D b  D c 
+  sync: demo: STUCK: on branch main with uncommitted changes, 1 commits behind origin/main - needs attention
+== J: c unlinked plus b hand-edited away from the target
+  status:  M a  M b  D c 
+  sync: demo: STUCK: on branch main with uncommitted changes, 1 commits behind origin/main - needs attention
+== K: same unlinked leftover but HEAD != ORIG_HEAD (no fast-forward in flight)
+  status:  M a  M b  D c 
+  sync: demo: STUCK: on branch main with uncommitted changes, 1 commits behind origin/main - needs attention
+== L: c unlinked plus a staged change (index touched)
+  status: M  a  M b  D c 
+  sync: demo: STUCK: on branch main with uncommitted changes, 1 commits behind origin/main - needs attention

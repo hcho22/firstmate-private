@@ -1,0 +1,19 @@
+== A: 0-byte cut-off, then run the advised reset, then sync again
+  status:  M a  M b  M c 
+  sync: demo: STUCK: interrupted fast-forward on main: the working tree looks like a cut-off fast-forward to 7ca3cce, 1 commits behind origin/main - check git status and git diff, then finish it with: git -C $LAB/projects/demo reset --hard 7ca3cceb1c69ddfbcfb14954f270a34f673cc2f3
+  running advised: git -C $LAB/projects/demo reset --hard 7ca3cceb1c69ddfbcfb14954f270a34f673cc2f3
+  HEAD=7ca3cce origin/main=7ca3cce
+  status: 
+  sync again: demo: already current
+== B: empty file plus a second file hand-edited away from the target
+  status:  M a  M b  M c 
+  sync: demo: STUCK: on branch main with uncommitted changes, 1 commits behind origin/main - needs attention
+== C: two empty files (two partials at once)
+  status:  M a  M b  M c 
+  sync: demo: STUCK: on branch main with uncommitted changes, 1 commits behind origin/main - needs attention
+== D: empty untracked file that the target does not contain
+  status:  M a  M b  M c ?? stray 
+  sync: demo: STUCK: on branch main with uncommitted changes, 1 commits behind origin/main - needs attention
+== E: same 0-byte leftover but HEAD != ORIG_HEAD (not a merge in progress)
+  status:  M a  M b  M c 
+  sync: demo: STUCK: on branch main with uncommitted changes, 1 commits behind origin/main - needs attention
