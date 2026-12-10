@@ -367,13 +367,19 @@ tests/fm-x-mode.test.sh	43679
 # provisional values for fm-mkdir-lib (a conservative 2000 ms over a one-second
 # local run), fm-remote-secondmate-e2e-interrupt and
 # fm-structural-review-guidance-live-e2e (local runner samples), until this
-# repository's CI is measured again.
+# repository's CI is measured again. fm-check-recipe, fm-corrections, and
+# fm-proof are the slowest successful Ubuntu duration_ms from this
+# repository's green 2026-12-08 main CI runs 48207642179, 48165750390, and
+# 48069611857.
 tests/fm-case-lanes.test.sh	6751
+tests/fm-check-recipe.test.sh	560
+tests/fm-corrections.test.sh	3623
 tests/fm-evidence-import-contract.test.sh	4149
 tests/fm-evidence-import-stage.test.sh	4449
 tests/fm-lint-waits.test.sh	1664
 tests/fm-mkdir-lib.test.sh	2000
 tests/fm-nm-rounds.test.sh	1824
+tests/fm-proof.test.sh	1129
 tests/fm-release-local-pilot.test.sh	162
 tests/fm-release.test.sh	19298
 tests/fm-remote-secondmate-e2e-interrupt.test.sh	11767
@@ -383,3 +389,9 @@ tests/fm-structural-review-guidance-live-e2e.test.sh	20
 tests/fm-subagent-worktree-live-e2e.test.sh	142
 tests/fm-subagent-worktree.test.sh	8931
 tests/fm-task-data.test.sh	19512
+# Upstream suites that upstream's table does not hint yet, measured from the
+# same three runs (slowest successful Ubuntu duration_ms); drop each row once an
+# upstream refresh of the table above carries it.
+tests/fm-contributions-reraise.test.sh	37222
+tests/fm-progress-sweep.test.sh	29308
+tests/fm-spawn-shell-history-ignorespace.test.sh	6134
