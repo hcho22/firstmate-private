@@ -1411,6 +1411,9 @@ test_dispatch_leaves_no_record_when_the_transition_fails() {
 # actually resets the test worktree, so a clean commit is still at risk.
 make_kept_hc_fixture() {
   local fakebin=$1/fakebin
+  # treehouse is a link to the shared read-only stub (see SHARED_STUBS); this
+  # case writes its own, so the link goes first.
+  rm -f "$fakebin/treehouse"
   cat > "$fakebin/hc" <<'SH'
 #!/usr/bin/env bash
 set -eu
