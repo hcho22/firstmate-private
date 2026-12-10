@@ -4317,11 +4317,31 @@ test_capture_falls_back_to_visible_after_empty_small_recent_read() {
   out=$( PATH="$fb:$PATH" FM_HERDR_LOG="$log" FM_HERDR_RESPONSES="$resp" \
     bash -c '. "$0/bin/backends/herdr.sh"; fm_backend_herdr_capture default:w1:p2 2' "$ROOT" )
   [ "$out" = $'visible line two\nvisible line three' ] || fail "an empty bounded recent read should fall back to visible and trim to the caller's bound, got '$out'"
-  assert_contains "$(cat "$log")" "HERDR_SESSION=default"$'\x1f''pane'$'\x1f''read'$'\x1f''w1:p2'$'\x1f''--source'$'\x1f''recent'$'\x1f''--lines'$'\x1f''2' \
-    "capture did not first try the bounded passive recent read"
+  assert_contains "$(cat "$log")" "HERDR_SESSION=default"$'\x1f''pane'$'\x1f''read'$'\x1f''w1:p2'$'\x1f''--source'$'\x1f''recent'$'\x1f''--lines'$'\x1f''40' \
+    "capture did not first try the viewport-bounded passive recent read"
   assert_contains "$(cat "$log")" "HERDR_SESSION=default"$'\x1f''pane'$'\x1f''read'$'\x1f''w1:p2'$'\x1f''--source'$'\x1f''visible' \
     "capture did not fall back to the passive visible read after an empty bounded recent read"
   pass "fm_backend_herdr_capture: falls back to visible after an empty bounded recent read"
+}
+
+# Herdr 0.7.5 counts a recent read's rows up from the bottom of the viewport,
+# blank rows included, so a request below the viewport height loses the output
+# of a pane that has little of it. A small caller bound still reads the whole
+# viewport and is trimmed locally.
+test_capture_reads_the_whole_viewport_for_a_small_bound() {
+  local dir log resp fb out
+  dir="$TMP_ROOT/capture-small-bound"; mkdir -p "$dir/responses"; log="$dir/log"; resp="$dir/responses"; : > "$log"
+  printf '{"result":{"pane":{"scroll":{"viewport_rows":23}}}}\n' > "$resp/1.out"
+  printf '$ echo hi\nhi\n$\n' > "$resp/2.out"
+  fb=$(make_herdr_fakebin "$dir")
+  out=$( PATH="$fb:$PATH" FM_HERDR_LOG="$log" FM_HERDR_RESPONSES="$resp" \
+    bash -c '. "$0/bin/backends/herdr.sh"; fm_backend_herdr_capture default:w1:p2 2' "$ROOT" )
+  [ "$out" = $'hi\n$' ] || fail "a small bound should trim the whole-viewport read locally, got '$out'"
+  assert_contains "$(cat "$log")" $'\x1f''--source'$'\x1f''recent'$'\x1f''--lines'$'\x1f''23' \
+    "a small caller bound must still read the whole viewport"
+  ! grep -q $'\x1f''--lines'$'\x1f''2$' "$log" \
+    || fail "a small caller bound must never shrink the recent read below the viewport"
+  pass "fm_backend_herdr_capture: a small caller bound reads the whole viewport and trims locally"
 }
 
 test_capture_falls_back_when_viewport_unavailable() {
@@ -6911,6 +6931,7 @@ test_normalize_key
 test_capture_caps_recent_read_to_viewport_rows
 test_capture_falls_back_to_visible_after_empty_small_recent_read
 test_capture_falls_back_when_viewport_unavailable
+test_capture_reads_the_whole_viewport_for_a_small_bound
 test_capture_preserves_pane_read_failure
 test_send_key_normalizes_and_targets_pane
 test_kill_is_best_effort

@@ -3334,8 +3334,13 @@ fm_backend_herdr_viewport_rows() {  # <session> <pane_id>
 # fm_backend_herdr_capture: bounded plain-text pane capture. Mirrors
 # fm-peek.sh's/fm-watch.sh's `tmux capture-pane -p -t T -S -N`. Herdr's
 # `--source recent` stays passive on alternate-screen panes only while the read
-# asks for no more rows than the CURRENT viewport height, so this caps the
-# request there and trims to the caller's requested bound with `tail`.
+# asks for no more rows than the CURRENT viewport height, so this requests
+# exactly that height and trims to the caller's requested bound with `tail`.
+# It never asks for fewer rows than the viewport: Herdr 0.7.5 counts a recent
+# read's rows up from the bottom of the viewport, blank rows included, so a
+# smaller request on a pane with little output returns only its blank tail and
+# drops the content above it (tests/fm-backend-herdr-smoke.test.sh's
+# send_text_line case shows it on a fresh shell pane).
 #
 # Verified CLI quirk (herdr-verification-p2.md "pane read --lines bug", v0.7.1):
 # a small `--source recent --lines N` read could return COMPLETELY EMPTY output
@@ -3350,7 +3355,6 @@ fm_backend_herdr_capture() {  # <target> <lines>
   case "$lines" in ''|*[!0-9]*) lines=200 ;; esac
   fetch=$(fm_backend_herdr_viewport_rows "$FM_BACKEND_HERDR_SESSION" "$FM_BACKEND_HERDR_PANE" 2>/dev/null || true)
   if [ -n "$fetch" ]; then
-    [ "$fetch" -le "$lines" ] || fetch=$lines
     out=$(fm_backend_herdr_cli "$FM_BACKEND_HERDR_SESSION" pane read "$FM_BACKEND_HERDR_PANE" --source recent --lines "$fetch" 2>/dev/null) || return 1
   else
     out=

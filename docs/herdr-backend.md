@@ -758,7 +758,8 @@ A missed native transition falls through to the composer verdict rather than rep
 ### Capture size
 
 Herdr's `pane read --source recent` stays passive on alternate-screen panes only while it asks for no more rows than the pane's current viewport height.
-The capture owner (`fm_backend_herdr_capture`) therefore reads `viewport_rows` from `pane get`, requests the smaller of that height and the caller's bound, and trims locally to the caller's bound.
+The capture owner (`fm_backend_herdr_capture`) therefore reads `viewport_rows` from `pane get`, requests exactly that height, and trims locally to the caller's bound.
+It never requests fewer rows than the viewport, because Herdr 0.7.5 counts a recent read's rows up from the bottom of the viewport, blank rows included, so a smaller request on a pane with little output returns only its blank tail.
 Older Herdr releases could return empty output for a small `--lines N`, so an empty bounded recent read falls back to `pane read --source visible`; when the viewport height cannot be read, capture goes straight to the visible read.
 This applies to the small bounded reads that remain: peek and watch tails, the rendered busy-footer read, and the shared steering-inbox pending-line and busy-check reads.
 The adapter's own composer reads are exempt because they read the visible viewport instead, which takes no line count (see [Claude composer proof](#claude-composer-proof)).
