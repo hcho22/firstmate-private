@@ -673,6 +673,66 @@ test_interrupted_fast_forward_cut_off_at_zero_bytes_is_reported() {
   pass "an interrupted fast-forward cut off at a 0-byte file is reported with its recovery command"
 }
 
+test_interrupted_fast_forward_cut_off_between_unlink_and_create_is_reported() {
+  local home clone out target cmd
+  home=$(new_home)
+  clone=$(build_interrupted_ff "$home" iffunlink)
+  target=$(git -C "$clone" rev-parse origin/main)
+  git -C "$clone" show "$target:b.txt" > "$clone/b.txt"
+  # git replaces a file by unlinking it and then creating it afresh; cut off in
+  # between, the path is missing even though the target still has it.
+  rm "$clone/file.txt"
+
+  out=$(run_sync "$home" "$clone")
+
+  assert_contains "$out" "iffunlink: STUCK: interrupted fast-forward on main" "a path cut off between unlink and create is named an interrupted fast-forward"
+  assert_contains "$out" "reset --hard $target" "unlinked-path report gives the recovery command"
+  assert_not_contains "$out" "uncommitted changes" "an unlinked-path cut-off is not reported as ordinary dirty work"
+  cmd=${out##*finish it with: }
+  eval "$cmd" >/dev/null
+  [ "$(head_sha "$clone")" = "$target" ] || fail "recovery command did not land on the interrupted target"
+  [ -z "$(git -C "$clone" status --porcelain)" ] || fail "recovery command left the clone dirty"
+  pass "an interrupted fast-forward cut off between unlinking and re-creating a file is reported with its recovery command"
+}
+
+test_interrupted_fast_forward_with_unlinked_and_partial_paths_stays_dirty() {
+  local home clone out
+  home=$(new_home)
+  clone=$(build_interrupted_ff "$home" iffunlinkpart)
+  # b.txt is already the one partly written file; a second short path is not a
+  # single cut-off.
+  rm "$clone/file.txt"
+
+  out=$(run_sync "$home" "$clone")
+
+  assert_contains "$out" "iffunlinkpart: STUCK: on branch main with uncommitted changes" "an unlinked path plus a partial write keeps the ordinary dirty report"
+  assert_not_contains "$out" "interrupted fast-forward" "two short paths are never offered the reset recovery"
+  pass "an unlinked path alongside a partly written file is still reported as dirty work"
+}
+
+test_hand_deleted_untouched_file_is_not_an_interrupted_fast_forward() {
+  local home clone work out target
+  home=$(new_home)
+  clone=$(build_pair "$home" iffhanddel)
+  work="$home/work-iffhanddel"
+  commit_file "$work" keep.txt keep "add keep"
+  git -C "$work" push -q origin main
+  git -C "$clone" pull -q --ff-only
+  advance_origin "$home" iffhanddel C2
+  git -C "$clone" fetch -q origin
+  target=$(git -C "$clone" rev-parse origin/main)
+  git -C "$clone" update-ref ORIG_HEAD HEAD
+  git -C "$clone" show "$target:file.txt" > "$clone/file.txt"
+  # The fast-forward never touches keep.txt, so git would never unlink it.
+  rm "$clone/keep.txt"
+
+  out=$(run_sync "$home" "$clone")
+
+  assert_contains "$out" "iffhanddel: STUCK: on branch main with uncommitted changes" "a hand deletion of an untouched file keeps the ordinary dirty report"
+  assert_not_contains "$out" "interrupted fast-forward" "a hand deletion is never offered the reset recovery"
+  pass "a hand-deleted file the fast-forward does not change is still reported as dirty work"
+}
+
 test_interrupted_fast_forward_with_crlf_checkout_is_reported() {
   local home clone work out target
   home=$(new_home)
@@ -953,6 +1013,9 @@ fm_test_run_cases \
   test_bootstrap_group_kill_lets_started_fast_forward_finish \
   test_interrupted_fast_forward_is_reported_with_recovery \
   test_interrupted_fast_forward_cut_off_at_zero_bytes_is_reported \
+  test_interrupted_fast_forward_cut_off_between_unlink_and_create_is_reported \
+  test_interrupted_fast_forward_with_unlinked_and_partial_paths_stays_dirty \
+  test_hand_deleted_untouched_file_is_not_an_interrupted_fast_forward \
   test_interrupted_fast_forward_with_crlf_checkout_is_reported \
   test_interrupted_fast_forward_with_real_edit_stays_dirty \
   test_orphaned_stale_packed_refs_lock_recovers \

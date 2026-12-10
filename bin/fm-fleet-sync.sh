@@ -340,9 +340,10 @@ run_fast_forward() {
 # ORIG_HEAD, nothing is staged, and every changed, deleted, or untracked path
 # already matches a fetched origin/<default> commit that descends from HEAD.
 # One file may hold a prefix of its target content (the file being written when
-# git died), so a hand truncation can also match: this only reports, asking for
-# a git status / git diff check before the reset; any other dirty state is left
-# to the ordinary STUCK report.
+# git died), or be missing where the fast-forward changes it (git unlinks a file
+# before re-creating it), so a hand truncation can also match: this only reports,
+# asking for a git status / git diff check before the reset; any other dirty
+# state is left to the ordinary STUCK report.
 # Candidates are recent origin/<default> reflog entries, newest first, since
 # origin may have moved since the interrupted run.
 interrupted_ff_target() {
@@ -387,10 +388,17 @@ interrupted_ff_target() {
     done
     [ "$partial" != bad ] || continue
     for ((i = n; i < ${#expect[@]}; i++)); do
-      case "${expect[i]}" in *' missing') ;; *) partial=bad; break ;; esac
+      case "${expect[i]}" in *' missing') continue ;; esac
+      # Missing but kept by the target: cut off between unlink and re-create.
+      [ -z "$partial" ] || { partial=bad; break; }
+      partial=$i
     done
     [ "$partial" != bad ] || continue
-    if [ -n "$partial" ]; then
+    if [ -n "$partial" ] && [ "$partial" -ge "$n" ]; then
+      # git only unlinks a path the fast-forward changes.
+      path=${deleted[partial - n]}
+      [ "$(git -C "$PROJ" rev-parse --verify --quiet "$head:$path")" != "${expect[partial]}" ] || continue
+    elif [ -n "$partial" ]; then
       path=${written[partial]}
       if [ ! -f "$PROJ/$path" ] || [ -L "$PROJ/$path" ]; then continue; fi
       plen=$(wc -c <"$PROJ/$path" | tr -d ' ') || continue
