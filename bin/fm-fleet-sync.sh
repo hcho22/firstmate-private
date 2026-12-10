@@ -397,7 +397,10 @@ interrupted_ff_target() {
       # Compare in checkout form so eol/autocrlf conversion matches what git wrote.
       tlen=$(git -C "$PROJ" cat-file --filters "$cand:$path" 2>/dev/null | wc -c | tr -d ' ')
       [ -n "$tlen" ] && [ "$plen" -lt "$tlen" ] || continue
-      cmp -s -n "$plen" "$PROJ/$path" <(git -C "$PROJ" cat-file --filters "$cand:$path" 2>/dev/null) || continue
+      # An empty file is a prefix of anything; BSD cmp -n 0 still fails on it.
+      [ "$plen" -eq 0 ] \
+        || cmp -s -n "$plen" "$PROJ/$path" <(git -C "$PROJ" cat-file --filters "$cand:$path" 2>/dev/null) \
+        || continue
     fi
     printf '%s\n' "$cand"
     return 0

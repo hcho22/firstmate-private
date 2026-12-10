@@ -657,6 +657,22 @@ test_interrupted_fast_forward_is_reported_with_recovery() {
   pass "interrupted fast-forward is reported with its recovery command and left untouched"
 }
 
+test_interrupted_fast_forward_cut_off_at_zero_bytes_is_reported() {
+  local home clone out target
+  home=$(new_home)
+  clone=$(build_interrupted_ff "$home" iffempty)
+  target=$(git -C "$clone" rev-parse origin/main)
+  # Cut off right after git created the next file, before any byte reached it.
+  : > "$clone/b.txt"
+
+  out=$(run_sync "$home" "$clone")
+
+  assert_contains "$out" "iffempty: STUCK: interrupted fast-forward on main" "a 0-byte cut-off file is named an interrupted fast-forward"
+  assert_contains "$out" "reset --hard $target" "0-byte report gives the recovery command"
+  assert_not_contains "$out" "uncommitted changes" "a 0-byte cut-off is not reported as ordinary dirty work"
+  pass "an interrupted fast-forward cut off at a 0-byte file is reported with its recovery command"
+}
+
 test_interrupted_fast_forward_with_crlf_checkout_is_reported() {
   local home clone work out target
   home=$(new_home)
@@ -936,6 +952,7 @@ fm_test_run_cases \
   test_bootstrap_relays_recovered_and_stuck \
   test_bootstrap_group_kill_lets_started_fast_forward_finish \
   test_interrupted_fast_forward_is_reported_with_recovery \
+  test_interrupted_fast_forward_cut_off_at_zero_bytes_is_reported \
   test_interrupted_fast_forward_with_crlf_checkout_is_reported \
   test_interrupted_fast_forward_with_real_edit_stays_dirty \
   test_orphaned_stale_packed_refs_lock_recovers \
