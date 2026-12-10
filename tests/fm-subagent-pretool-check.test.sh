@@ -336,10 +336,15 @@ test_raw_fast_path_skips_jq_without_changing_decisions() {
 
 # Build a single-line payload of exactly <bytes> bytes from ASCII prefix and
 # suffix around stem-free padding, so the raw-scan size bound is tested exactly.
+# The fill is built by doubling, never by a pattern substitution over it:
+# stock macOS Bash 3.2 takes about cubic time for ${fill// /x}, which ran for
+# hours at these sizes.
 sized_payload() {  # <bytes> <prefix> <suffix>
-  local pad=$(( $1 - ${#2} - ${#3} )) fill
-  printf -v fill '%*s' "$pad" ''
-  printf '%s%s%s' "$2" "${fill// /x}" "$3"
+  local pad=$(( $1 - ${#2} - ${#3} )) fill=x
+  while [ "${#fill}" -lt "$pad" ]; do
+    fill=$fill$fill
+  done
+  printf '%s%s%s' "$2" "${fill:0:pad}" "$3"
 }
 
 test_raw_fast_path_size_bound() {
